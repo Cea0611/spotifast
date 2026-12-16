@@ -1,0 +1,35 @@
+# Fork only: build spotifast.exe for Windows from this branch and keep it as
+# a workflow artifact to download from the run's page.
+name: Fork Windows build
+
+on:
+  push:
+    branches: [spicetify-extensions]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: rustup target add x86_64-pc-windows-msvc
+      - name: GLEW for libprojectM
+        run: vcpkg install glew:x64-windows-static
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: Start once
+        shell: pwsh
+        run: target\x86_64-pc-windows-msvc\release\spotifast.exe --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spotifast-windows-x64
+          path: target/x86_64-pc-windows-msvc/release/spotifast.exe
