@@ -327,6 +327,12 @@ pub struct Settings {
     pub visualizer_fps: u32,
     /// Last local volume, 0..=65535.
     pub volume: u16,
+    /// Three saved volumes, in percent, beside the volume slider: a click
+    /// sets one, a right click saves the current volume to it.
+    pub volume_profiles: [u8; 3],
+    /// Full screen shows only the cover, the song and its album, without
+    /// the lyrics beside them. **L** switches it there.
+    pub fullscreen_art_only: bool,
     /// Whether the library sidebar is visible.
     pub sidebar_visible: bool,
     /// The playing album's art docked large at the sidebar's bottom.
@@ -528,6 +534,8 @@ impl Default for Settings {
             player_bar_vis_click: true,
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
             volume: (u16::MAX as u32 * 70 / 100) as u16,
+            volume_profiles: [30, 50, 80],
+            fullscreen_art_only: false,
             sidebar_visible: true,
             art_expanded: false,
             sidebar_compact: false,

@@ -432,7 +432,9 @@ pub fn fullscreen(app: &mut App, ui: &mut egui::Ui) {
                 app.actions.push(Action::ToggleLyricsMilkdrop);
             }
             let top = theme::titlebar_inset(ui.ctx()) + 24.0;
-            if app.now_playing().is_some() && rect.width() >= COVER_BESIDE_MIN_WIDTH {
+            if app.now_playing().is_some()
+                && (rect.width() >= COVER_BESIDE_MIN_WIDTH || app.settings.fullscreen_art_only)
+            {
                 with_cover(app, ui, rect, top);
                 return;
             }
@@ -474,7 +476,9 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
     // The cover moves aside only for words to read. While they load it
     // stays in the middle, so a song that turns out to have none never
     // moves at all.
-    let words = matches!(&app.lyrics, Loadable::Loaded(Some(lyrics)) if !lyrics.instrumental);
+    let art_only = app.settings.fullscreen_art_only;
+    let words =
+        !art_only && matches!(&app.lyrics, Loadable::Loaded(Some(lyrics)) if !lyrics.instrumental);
     // The queue docks right while its flag is on, in both arrangements.
     // Without it the room below is untouched, preserving the stock layout.
     let gap = 64.0;
@@ -551,6 +555,9 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
             .clamp(min_side, 560.0);
         let column = Rect::from_center_size(span.center(), vec2(side, side + 90.0));
         big_cover(app, ui, column, Align::Center);
+        if art_only {
+            return;
+        }
         // Why there are no words, quietly, under the song, or that they
         // are still being fetched.
         let (heading, detail) = match &app.lyrics {
@@ -661,6 +668,16 @@ fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
         )
         .truncate(),
     );
+    if app.settings.fullscreen_art_only && !now.album_name.is_empty() {
+        text.add(
+            egui::Label::new(
+                egui::RichText::new(&now.album_name)
+                    .font(theme::regular(13.0))
+                    .color(Color32::from_gray(170)),
+            )
+            .truncate(),
+        );
+    }
 }
 
 fn fullscreen_content_width(viewport_width: f32) -> f32 {
@@ -892,6 +909,23 @@ fn fullscreen_header(app: &mut App, ui: &mut egui::Ui) {
             .clicked()
             {
                 app.actions.push(Action::SetLyricsFullscreen(false));
+            }
+            let art_only = app.settings.fullscreen_art_only;
+            let tip = if art_only {
+                gettext(app.locale, "Show lyrics (L)")
+            } else {
+                gettext(app.locale, "Hide lyrics (L)")
+            };
+            let color = if art_only {
+                palette.secondary
+            } else {
+                palette.text
+            };
+            if theme::icon_button(ui, Icon::Mic, 18.0, color, palette.text, &tip).clicked() {
+                app.actions.push(Action::ToggleFullscreenArtOnly);
+            }
+            if art_only {
+                return;
             }
             let loaded = matches!(&app.lyrics, Loadable::Loaded(Some(_)));
             if loaded

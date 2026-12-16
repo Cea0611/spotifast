@@ -964,7 +964,105 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
 
 /// What the right of the bar always holds, in points: the volume slider and
 /// its button, the devices, queue and lyrics buttons, and the gaps.
-const EXTRAS_WIDTH: f32 = 92.0 + 4.0 * (18.0 + theme::ICON_BUTTON_PAD) + 4.0 * 6.0 + 4.0;
+const EXTRAS_WIDTH: f32 = 92.0
+    + 4.0 * (18.0 + theme::ICON_BUTTON_PAD)
+    + 4.0 * 6.0
+    + 4.0
+    + VOLUME_PERCENT_WIDTH
+    + 6.0
+    + 3.0 * (PROFILE_ICON + theme::ICON_BUTTON_PAD + 6.0);
+
+/// The volume in percent beside the slider, wide enough for "100%".
+const VOLUME_PERCENT_WIDTH: f32 = 36.0;
+/// The saved volume buttons' icons, a little smaller than the bar's.
+const PROFILE_ICON: f32 = 16.0;
+
+/// The volume in percent, right of the slider. A click turns it into a field
+/// for an exact value: Enter sets it, Esc or a click elsewhere leaves it.
+fn volume_percent(app: &mut App, ui: &mut egui::Ui, shown: u8) {
+    let palette = app.palette;
+    let id = egui::Id::unique("volume-percent-edit");
+    let size = vec2(VOLUME_PERCENT_WIDTH, 18.0);
+    if let Some(mut text) = ui.data(|data| data.get_temp::<String>(id)) {
+        let edit = ui.add_sized(
+            size,
+            egui::TextEdit::singleline(&mut text)
+                .id(id.with("field"))
+                .font(theme::regular(11.5))
+                .align(egui::Align2::CENTER_CENTER)
+                .char_limit(3)
+                .margin(Margin::symmetric(2, 0)),
+        );
+        text.retain(|c| c.is_ascii_digit());
+        if edit.lost_focus() {
+            let entered = ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if entered && let Ok(value) = text.parse::<u16>() {
+                let value = value.min(100) as u8;
+                app.volume_preview = None;
+                app.actions.push(Action::SetVolume(value));
+            }
+            ui.data_mut(|data| data.remove::<String>(id));
+        } else {
+            if !edit.has_focus() {
+                edit.request_focus();
+            }
+            ui.data_mut(|data| data.insert_temp(id, text));
+        }
+        return;
+    }
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let color = if response.hovered() && ui.is_enabled() {
+        palette.text
+    } else {
+        palette.secondary
+    };
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        format!("{shown}%"),
+        theme::regular(11.5),
+        color,
+    );
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::Text)
+        .on_hover_text(gettext(app.locale, "Click to type a volume"));
+    if response.clicked() {
+        ui.data_mut(|data| data.insert_temp(id, shown.to_string()));
+    }
+}
+
+/// Three saved volumes, left of the volume button, quiet to loud. A click
+/// sets one; a right click saves the current volume to it.
+fn volume_profiles(app: &mut App, ui: &mut egui::Ui, volume: u8) {
+    let palette = app.palette;
+    // The bar lays out right to left: the loudest comes first.
+    for (index, icon) in [(2, Icon::Volume2), (1, Icon::Volume1), (0, Icon::Volume)] {
+        let saved = app.settings.volume_profiles[index];
+        let tip = gettext(
+            app.locale,
+            // Translators: Keep {volume} unchanged. It is a volume in percent.
+            "Volume {volume}% (right-click to save the current volume)",
+        )
+        .replace("{volume}", &saved.to_string());
+        let color = if saved == volume {
+            palette.accent
+        } else {
+            palette.secondary
+        };
+        let response = theme::icon_button(ui, icon, PROFILE_ICON, color, palette.text, &tip);
+        if response.clicked() {
+            app.actions.push(Action::SetVolume(saved));
+        }
+        if response.secondary_clicked() {
+            app.settings.volume_profiles[index] = volume;
+            app.mark_settings_dirty();
+            app.toast(
+                gettext(app.locale, "Saved {volume}% to this volume button")
+                    .replace("{volume}", &volume.to_string()),
+            );
+        }
+    }
+}
 
 /// Whether the full screen button has room beside the rest, keeping clear of
 /// the transport, with `room` points to the right of it.
@@ -1001,6 +1099,7 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         }
     }
     let controls = ui.add_enabled_ui(adjustable, |ui| {
+        volume_percent(app, ui, shown);
         match thin_slider(
             ui,
             &palette,
@@ -1044,6 +1143,7 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         {
             app.actions.push(Action::ToggleMute);
         }
+        volume_profiles(app, ui, volume);
     });
     if !adjustable {
         ui.interact(

@@ -1206,6 +1206,8 @@ pub enum Action {
     Seek(u32),
     SeekBy(i64),
     SetVolume(u8),
+    /// Full screen with or without the lyrics beside the cover.
+    ToggleFullscreenArtOnly,
     /// Preview volume locally during a drag; send it to Spotify on release.
     PreviewVolume(u8),
     VolumeBy(i8),

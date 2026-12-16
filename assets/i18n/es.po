@@ -4353,3 +4353,26 @@ msgstr ""
 "Spotifast necesita un controlador gráfico con OpenGL 2.0 o posterior, y este "
 "PC o máquina virtual no lo ofrece. Instala el controlador gráfico o activa "
 "la aceleración por GPU de la máquina virtual. ¿Abrir {url} para saber más?"
+
+#: src/ui/player_bar.rs
+msgid "Click to type a volume"
+msgstr "Haz clic para escribir un volumen"
+
+#. Translators: Keep {volume} unchanged. It is a volume in percent.
+#: src/ui/player_bar.rs
+#, rust-format
+msgid "Volume {volume}% (right-click to save the current volume)"
+msgstr "Volumen {volume}% (clic derecho para guardar el volumen actual)"
+
+#: src/ui/player_bar.rs
+#, rust-format
+msgid "Saved {volume}% to this volume button"
+msgstr "Se guardó {volume}% en este botón de volumen"
+
+#: src/ui/lyrics.rs
+msgid "Show lyrics (L)"
+msgstr "Mostrar letra (L)"
+
+#: src/ui/lyrics.rs
+msgid "Hide lyrics (L)"
+msgstr "Ocultar letra (L)"

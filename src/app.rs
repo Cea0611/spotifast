@@ -14167,6 +14167,10 @@ impl App {
                     self.refresh_queue(true);
                 }
             }
+            Action::ToggleFullscreenArtOnly => {
+                self.settings.fullscreen_art_only = !self.settings.fullscreen_art_only;
+                self.mark_settings_dirty();
+            }
             Action::ToggleLyricsPanel => {
                 self.leave_lyrics_fullscreen(ctx);
                 self.show_lyrics_panel = !self.show_lyrics_panel;

@@ -147,7 +147,15 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             if !queue_key_is_the_lists {
                 key(Modifiers::NONE, Key::Q, Action::ToggleQueuePanel);
             }
-            key(Modifiers::NONE, Key::L, Action::ToggleLyricsPanel);
+            key(
+                Modifiers::NONE,
+                Key::L,
+                if app.lyrics_fullscreen.is_some() {
+                    Action::ToggleFullscreenArtOnly
+                } else {
+                    Action::ToggleLyricsPanel
+                },
+            );
             key(Modifiers::NONE, Key::Slash, Action::FocusSearch);
             key(
                 Modifiers::NONE,
