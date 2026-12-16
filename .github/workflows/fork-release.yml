@@ -1,0 +1,81 @@
+# Fork only: on an extensions-* tag, build Windows and Linux binaries and
+# publish them as a GitHub release of this fork. Upstream's release.yml
+# answers v* tags only, so it stays out of this.
+name: Fork release
+
+on:
+  push:
+    tags: ["extensions-*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: rustup target add x86_64-pc-windows-msvc
+      - name: GLEW for libprojectM
+        run: vcpkg install glew:x64-windows-static
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: Package
+        shell: pwsh
+        run: |
+          $binary = "target\x86_64-pc-windows-msvc\release\spotifast.exe"
+          & $binary --version
+          Compress-Archive -Path $binary, README.md, LICENSE -DestinationPath "spotifast-extensions-windows-x64.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: spotifast-extensions-windows-x64.zip
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: GUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libpipewire-0.3-dev libxkbcommon-dev \
+            libwayland-dev libgl1-mesa-dev cmake libclang-dev
+      - run: cargo build --release
+      - name: Package
+        run: |
+          ./target/release/spotifast --version
+          tar -czf spotifast-extensions-linux-x64.tar.gz -C target/release spotifast -C "$GITHUB_WORKSPACE" README.md LICENSE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: spotifast-extensions-linux-x64.tar.gz
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Spotifast + Spicetify extensions ($GITHUB_REF_NAME)" \
+            --notes-file .github/fork-release-notes.md

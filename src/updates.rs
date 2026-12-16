@@ -29,6 +29,11 @@ use fastframe_update::{MacConfig, ManagedUpdate, ReqwestTransport, UpdateConfig}
 use std::path::Path;
 use std::sync::Mutex;
 
+/// This build carries extensions ported from Spicetify. An official
+/// release would install over it and take them away, so a new release is
+/// offered but never installed on its own.
+pub const EXTENSIONS_BUILD: bool = true;
+
 /// The version this build is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

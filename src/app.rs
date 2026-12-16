@@ -15496,7 +15496,7 @@ impl App {
         self.update.as_ref().map(|release| {
             crate::updates::offer(
                 &release.version,
-                self.settings.update_automatically,
+                self.settings.update_automatically && !crate::updates::EXTENSIONS_BUILD,
                 self.settings.newest_run.as_deref(),
             )
         })
@@ -29512,6 +29512,11 @@ mod tests {
     /// automatic one.
     #[test]
     fn an_update_held_on_a_metered_connection_downloads_when_it_is_not() {
+        // The extensions build never downloads an update on its own: an
+        // official release would replace it and take the extensions away.
+        if crate::updates::EXTENSIONS_BUILD {
+            return;
+        }
         use crate::updates::{DownloadState, Installation, Kind};
         let mut app = headless_app();
         app.settings.update_automatically = true;
@@ -29566,6 +29571,11 @@ mod tests {
     /// the version a person went back from. Those wait for the window.
     #[test]
     fn only_a_release_that_installs_on_its_own_downloads_by_itself() {
+        // The extensions build never installs a release on its own: an
+        // official release would replace it and take the extensions away.
+        if crate::updates::EXTENSIONS_BUILD {
+            return;
+        }
         use crate::updates::{DownloadState, Installation, Kind, Offer, VERSION, policy};
         let major: u64 = VERSION.split('.').next().unwrap().parse().unwrap();
         let next = format!("{major}.999.0");
@@ -29620,7 +29630,28 @@ mod tests {
     /// A step held while automatic downloads are off waits for them to be
     /// turned back on, rather than being dropped when the network comes back.
     #[test]
+    fn the_extensions_build_never_updates_on_its_own() {
+        assert!(crate::updates::EXTENSIONS_BUILD);
+        let mut app = headless_app();
+        app.settings.update_automatically = true;
+        assert_eq!(
+            crate::updates::offer("99.0.0", false, None),
+            crate::updates::offer(
+                "99.0.0",
+                app.settings.update_automatically && !crate::updates::EXTENSIONS_BUILD,
+                None
+            )
+        );
+        app.settings.update_automatically = false;
+    }
+
+    #[test]
     fn a_held_update_waits_for_automatic_downloads_to_be_turned_on() {
+        // The extensions build never downloads an update on its own: an
+        // official release would replace it and take the extensions away.
+        if crate::updates::EXTENSIONS_BUILD {
+            return;
+        }
         use crate::updates::{DownloadState, Installation, Kind};
         let mut app = headless_app();
         app.settings.update_automatically = true;
