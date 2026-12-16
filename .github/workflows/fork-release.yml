@@ -1,11 +1,12 @@
-# Fork only: on an extensions-* tag, build Windows and Linux binaries and
-# publish them as a GitHub release of this fork. Upstream's release.yml
-# answers v* tags only, so it stays out of this.
+# Fork only: a push to the extensions-release branch builds Windows and
+# Linux binaries and publishes them as a GitHub release of this fork, tagged
+# extensions-<version>-<run>. Upstream's release.yml answers v* tags only.
 name: Fork release
 
 on:
   push:
-    tags: ["extensions-*"]
+    branches: [extensions-release]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -75,7 +76,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          version=$(grep -m1 -E '^version[[:space:]]*=' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          tag="extensions-$version-${{ github.run_number }}"
+          gh release create "$tag" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Spotifast + Spicetify extensions ($GITHUB_REF_NAME)" \
+            --target "$GITHUB_SHA" \
+            --title "Spotifast $version + Spicetify extensions (build ${{ github.run_number }})" \
             --notes-file .github/fork-release-notes.md
