@@ -150,7 +150,7 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             key(
                 Modifiers::NONE,
                 Key::L,
-                if app.lyrics_fullscreen.is_some() {
+                if app.lyrics_fullscreen.is_some() && app.settings.extensions.fullscreen {
                     Action::ToggleFullscreenArtOnly
                 } else {
                     Action::ToggleLyricsPanel

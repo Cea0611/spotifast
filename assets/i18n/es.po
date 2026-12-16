@@ -4376,3 +4376,227 @@ msgstr "Mostrar letra (L)"
 #: src/ui/lyrics.rs
 msgid "Hide lyrics (L)"
 msgstr "Ocultar letra (L)"
+
+#: src/ui/settings/extensions.rs
+msgid "Extensions"
+msgstr "Extensiones"
+
+#: src/ui/settings/extensions.rs
+msgid "Volume percentage"
+msgstr "Porcentaje de volumen"
+
+#: src/ui/settings/extensions.rs
+msgid "Volume profiles"
+msgstr "Perfiles de volumen"
+
+#: src/ui/settings/extensions.rs
+msgid "Full Screen"
+msgstr "Pantalla completa"
+
+#: src/ui/settings/extensions.rs
+msgid "The volume in percent beside the volume bar; click it to type an exact value. From jeroentvb's Spicetify extension."
+msgstr "El volumen en porcentaje junto a la barra; haz clic para escribir un valor exacto. De la extensión de Spicetify de jeroentvb."
+
+#: src/ui/settings/extensions.rs
+msgid "Three saved volumes beside the volume button: click to set one, right-click to save the current volume. From notPlancha's Spicetify extension."
+msgstr "Tres volúmenes guardados junto al botón de volumen: clic para aplicar uno, clic derecho para guardar el volumen actual. De la extensión de Spicetify de notPlancha."
+
+#: src/ui/settings/extensions.rs
+msgid "A richer full screen (F): background, clock, up next, controls and more. From daksh2k's Spicetify extension."
+msgstr "Una pantalla completa (F) más completa: fondo, reloj, siguiente canción, controles y más. De la extensión de Spicetify de daksh2k."
+
+#: src/ui/settings/extensions.rs
+msgid "Options"
+msgstr "Opciones"
+
+#: src/ui/settings/extensions.rs
+msgid "Quiet button"
+msgstr "Botón bajo"
+
+#: src/ui/settings/extensions.rs
+msgid "Middle button"
+msgstr "Botón medio"
+
+#: src/ui/settings/extensions.rs
+msgid "Loud button"
+msgstr "Botón alto"
+
+#: src/ui/settings/extensions.rs
+msgid "The volume this button sets, in percent."
+msgstr "El volumen que pone este botón, en porcentaje."
+
+#: src/ui/settings/extensions.rs
+msgid "Show the lyrics beside the cover. L switches them in full screen."
+msgstr "Muestra la letra junto a la portada. L la activa o desactiva en pantalla completa."
+
+#: src/ui/settings/extensions.rs
+msgid "Auto hide lyrics"
+msgstr "Ocultar letra automáticamente"
+
+#: src/ui/settings/extensions.rs
+msgid "Without lyrics for a song, show the cover alone, with no note saying so."
+msgstr "Si una canción no tiene letra, muestra solo la portada, sin aviso."
+
+#: src/ui/settings/extensions.rs
+msgid "Lyrics alignment"
+msgstr "Alineación de la letra"
+
+#: src/ui/settings/extensions.rs
+msgid "Where the lyrics sit in their column."
+msgstr "Dónde se acomoda la letra en su columna."
+
+#: src/ui/settings/extensions.rs
+msgid "Left"
+msgstr "Izquierda"
+
+#: src/ui/settings/extensions.rs
+msgid "Center"
+msgstr "Centro"
+
+#: src/ui/settings/extensions.rs
+msgid "Right"
+msgstr "Derecha"
+
+#: src/ui/settings/extensions.rs
+msgid "Player controls"
+msgstr "Controles de reproducción"
+
+#: src/ui/settings/extensions.rs
+msgid "Shuffle, previous, play, next and repeat under the song."
+msgstr "Aleatorio, anterior, reproducir, siguiente y repetir bajo la canción."
+
+#: src/ui/settings/extensions.rs
+msgid "Progress bar"
+msgstr "Barra de progreso"
+
+#: src/ui/settings/extensions.rs
+msgid "A progress bar under the song, to see and change where it is."
+msgstr "Una barra de progreso bajo la canción, para ver y cambiar en qué parte va."
+
+#: src/ui/settings/extensions.rs
+msgid "Show remaining time"
+msgstr "Mostrar tiempo restante"
+
+#: src/ui/settings/extensions.rs
+msgid "At the end of the progress bar, show how long is left instead of the length."
+msgstr "Al final de la barra, muestra cuánto falta en vez de la duración."
+
+#: src/ui/settings/extensions.rs
+msgid "Show album"
+msgstr "Mostrar álbum"
+
+#: src/ui/settings/extensions.rs
+msgid "The album under the artists, with the year it came out if you like."
+msgstr "El álbum bajo los artistas, con su año de lanzamiento si quieres."
+
+#: src/ui/settings/extensions.rs
+msgid "Never"
+msgstr "Nunca"
+
+#: src/ui/settings/extensions.rs
+msgid "Always"
+msgstr "Siempre"
+
+#: src/ui/settings/extensions.rs
+msgid "With release year"
+msgstr "Con año de lanzamiento"
+
+#: src/ui/settings/extensions.rs
+msgid "Show all artists"
+msgstr "Mostrar todos los artistas"
+
+#: src/ui/settings/extensions.rs
+msgid "Every artist of the song, or only the first."
+msgstr "Todos los artistas de la canción, o solo el primero."
+
+#: src/ui/settings/extensions.rs
+msgid "Trim title"
+msgstr "Recortar título"
+
+#: src/ui/settings/extensions.rs
+msgid "Leave \"(Remastered)\", \"- Live\" and the like out of titles."
+msgstr "Quita \"(Remastered)\", \"- Live\" y similares de los títulos."
+
+#: src/ui/settings/extensions.rs
+msgid "Up next"
+msgstr "Siguiente"
+
+#: src/ui/settings/extensions.rs
+msgid "The next song's card in the top right corner."
+msgstr "La tarjeta de la siguiente canción en la esquina superior derecha."
+
+#: src/ui/settings/extensions.rs
+msgid "Near the end of the song"
+msgstr "Cerca del final de la canción"
+
+#: src/ui/settings/extensions.rs
+msgid "Up next time to show"
+msgstr "Cuándo mostrar la siguiente"
+
+#: src/ui/settings/extensions.rs
+msgid "How many seconds before the end the card appears."
+msgstr "Cuántos segundos antes del final aparece la tarjeta."
+
+#: src/ui/settings/extensions.rs
+msgid "Clock"
+msgstr "Reloj"
+
+#: src/ui/settings/extensions.rs
+msgid "The time at the top of the view."
+msgstr "La hora arriba de la vista."
+
+#: src/ui/settings/extensions.rs
+msgid "Hide player bar"
+msgstr "Ocultar barra de reproducción"
+
+#: src/ui/settings/extensions.rs
+msgid "A TV-like view without the bar at the bottom. Turn on Player controls to keep control."
+msgstr "Una vista tipo TV sin la barra de abajo. Activa Controles de reproducción para seguir controlando."
+
+#: src/ui/settings/extensions.rs
+msgid "Background"
+msgstr "Fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "What lies behind full screen."
+msgstr "Lo que va detrás de la pantalla completa."
+
+#: src/ui/settings/extensions.rs
+msgid "Album art"
+msgstr "Portada del álbum"
+
+#: src/ui/settings/extensions.rs
+msgid "Dynamic colour"
+msgstr "Color dinámico"
+
+#: src/ui/settings/extensions.rs
+msgid "Static colour"
+msgstr "Color fijo"
+
+#: src/ui/settings/extensions.rs
+msgid "Background colour"
+msgstr "Color de fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "The colour behind full screen."
+msgstr "El color detrás de la pantalla completa."
+
+#: src/ui/settings/extensions.rs
+msgid "Background brightness"
+msgstr "Brillo del fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "How bright the background is, against Spotifast's own."
+msgstr "Qué tan brillante es el fondo, comparado con el de Spotifast."
+
+#: src/ui/settings/extensions.rs
+msgid "Reset"
+msgstr "Restablecer"
+
+#: src/ui/settings/extensions.rs
+msgid "Put every Full Screen option back to its default."
+msgstr "Regresa todas las opciones de Pantalla completa a sus valores por defecto."
+
+#: src/ui/settings/extensions.rs
+msgid "UP NEXT"
+msgstr "SIGUIENTE"

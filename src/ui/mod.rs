@@ -92,7 +92,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         );
     }
-    player_bar::show(app, ui);
+    // The Full Screen extension can hide the player bar, for a TV-like view.
+    if app.lyrics_fullscreen.is_none() || !app.fullscreen_options().hide_player_bar {
+        player_bar::show(app, ui);
+    }
     if app.lyrics_fullscreen.is_some() {
         lyrics::fullscreen(app, ui);
     } else {

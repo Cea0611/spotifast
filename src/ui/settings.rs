@@ -12,6 +12,8 @@ use crate::winamp::SkinKind;
 
 use super::widgets;
 
+mod extensions;
+
 const PLAYBACK_DIRTY_ID: &str = "playback-settings-dirty";
 pub(crate) const PERSONAL_APP_FOCUS_ID: &str = "focus-personal-app-setup";
 const SETTINGS_FILTER_ID: &str = "settings-filter";
@@ -1664,6 +1666,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
         });
     }
+
+    let (shown, extensions_changed) = extensions::show(app, ui, &palette, &needle);
+    any_visible |= shown;
+    changed |= extensions_changed;
 
     let proxy = gettext(locale, "Proxy");
     let proxy_rows = [RowText::new(

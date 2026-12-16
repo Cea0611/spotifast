@@ -228,6 +228,146 @@ impl ProxyPreferences {
     }
 }
 
+/// Where the lyrics sit in their column in full screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FullscreenAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+/// What shows of the album under the song in full screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FullscreenAlbum {
+    Never,
+    Always,
+    #[default]
+    WithYear,
+}
+
+/// When the next song's card shows in full screen's top right corner.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FullscreenUpNext {
+    Never,
+    Always,
+    /// Only for the last seconds of the song.
+    #[default]
+    Smart,
+}
+
+/// What lies behind full screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FullscreenBackground {
+    /// The cover, blurred and dimmed.
+    #[default]
+    AlbumArt,
+    /// The cover's own colour, as one fill.
+    DynamicColor,
+    /// One colour of the listener's choice.
+    StaticColor,
+}
+
+/// Full screen's options, after Spicetify's Full Screen extension.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FullscreenSettings {
+    /// The lyrics beside the cover. **L** switches it in full screen.
+    pub lyrics: bool,
+    /// Without lyrics for a song, show the cover alone, with no note saying so.
+    pub auto_hide_lyrics: bool,
+    pub lyrics_align: FullscreenAlign,
+    /// A progress bar under the song.
+    pub progress_bar: bool,
+    /// Show how long is left instead of the length.
+    pub remaining_time: bool,
+    /// Play, pause, previous, next, shuffle, repeat and like under the song.
+    pub player_controls: bool,
+    pub show_album: FullscreenAlbum,
+    /// Every artist, or only the first.
+    pub show_all_artists: bool,
+    /// Leave "(Remastered 2011)", "- Live" and the like out of titles.
+    pub trim_title: bool,
+    pub up_next: FullscreenUpNext,
+    /// How many seconds before the end the smart up next card appears.
+    pub up_next_seconds: u32,
+    /// The time at the top of the view.
+    pub clock: bool,
+    /// Hide the player bar, for a TV-like view.
+    pub hide_player_bar: bool,
+    pub background: FullscreenBackground,
+    pub static_color: [u8; 3],
+    /// How bright the background is against Spotifast's own, 0.2..=2.
+    pub background_brightness: f32,
+}
+
+/// The extensions ported from Spicetify, each switched on or off as a whole.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExtensionSettings {
+    pub volume_percent: bool,
+    pub volume_profiles: bool,
+    pub fullscreen: bool,
+}
+
+impl Default for ExtensionSettings {
+    fn default() -> Self {
+        Self {
+            volume_percent: true,
+            volume_profiles: true,
+            fullscreen: true,
+        }
+    }
+}
+
+impl FullscreenSettings {
+    /// Spotifast's own full screen, as it is without the extension.
+    pub fn stock() -> Self {
+        Self {
+            lyrics: true,
+            auto_hide_lyrics: false,
+            lyrics_align: FullscreenAlign::Left,
+            progress_bar: false,
+            remaining_time: false,
+            player_controls: false,
+            show_album: FullscreenAlbum::Never,
+            show_all_artists: true,
+            trim_title: false,
+            up_next: FullscreenUpNext::Never,
+            up_next_seconds: 30,
+            clock: false,
+            hide_player_bar: false,
+            background: FullscreenBackground::AlbumArt,
+            static_color: [0x78, 0x78, 0x78],
+            background_brightness: 1.0,
+        }
+    }
+}
+
+impl Default for FullscreenSettings {
+    /// The extension's own defaults for its default mode, where they fit.
+    fn default() -> Self {
+        Self {
+            lyrics: true,
+            auto_hide_lyrics: true,
+            lyrics_align: FullscreenAlign::Right,
+            progress_bar: true,
+            remaining_time: false,
+            player_controls: true,
+            show_album: FullscreenAlbum::WithYear,
+            show_all_artists: true,
+            trim_title: true,
+            up_next: FullscreenUpNext::Smart,
+            up_next_seconds: 30,
+            clock: true,
+            hide_player_bar: false,
+            background: FullscreenBackground::AlbumArt,
+            static_color: [0x78, 0x78, 0x78],
+            background_brightness: 1.0,
+        }
+    }
+}
+
 /// An equalizer preset saved by name: the preamp and the ten bands, so a
 /// headphone correction curve keeps the headroom it needs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -330,9 +470,11 @@ pub struct Settings {
     /// Three saved volumes, in percent, beside the volume slider: a click
     /// sets one, a right click saves the current volume to it.
     pub volume_profiles: [u8; 3],
-    /// Full screen shows only the cover, the song and its album, without
-    /// the lyrics beside them. **L** switches it there.
-    pub fullscreen_art_only: bool,
+    /// How full screen looks: the cover, the lyrics and what goes around
+    /// them, like Spicetify's Full Screen extension.
+    pub fullscreen: FullscreenSettings,
+    /// Which of the extensions ported from Spicetify are on.
+    pub extensions: ExtensionSettings,
     /// Whether the library sidebar is visible.
     pub sidebar_visible: bool,
     /// The playing album's art docked large at the sidebar's bottom.
@@ -535,7 +677,8 @@ impl Default for Settings {
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
             volume: (u16::MAX as u32 * 70 / 100) as u16,
             volume_profiles: [30, 50, 80],
-            fullscreen_art_only: false,
+            fullscreen: FullscreenSettings::default(),
+            extensions: ExtensionSettings::default(),
             sidebar_visible: true,
             art_expanded: false,
             sidebar_compact: false,

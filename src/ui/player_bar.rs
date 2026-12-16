@@ -1070,11 +1070,13 @@ fn full_screen_button_fits(room: f32) -> bool {
 
 /// Whether the volume percentage, and then the saved volume buttons, have
 /// room beside everything else. They give way before the full screen button.
-fn volume_extras_fit(room: f32) -> (bool, bool) {
+/// Each shows only while its extension is on.
+fn volume_extras_fit(room: f32, percent: bool, profiles: bool) -> (bool, bool) {
     let base = EXTRAS_WIDTH + 18.0 + theme::ICON_BUTTON_PAD + 6.0 + TRANSPORT_GAP;
+    let percent_room = if percent { PERCENT_ROOM } else { 0.0 };
     (
-        room >= base + PERCENT_ROOM,
-        room >= base + PERCENT_ROOM + PROFILES_ROOM,
+        percent && room >= base + percent_room,
+        profiles && room >= base + percent_room + PROFILES_ROOM,
     )
 }
 
@@ -1106,7 +1108,11 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
             app.actions.push(Action::SetLyricsFullscreen(!inside));
         }
     }
-    let (percent_fits, profiles_fit) = volume_extras_fit(room);
+    let (percent_fits, profiles_fit) = volume_extras_fit(
+        room,
+        app.settings.extensions.volume_percent,
+        app.settings.extensions.volume_profiles,
+    );
     let controls = ui.add_enabled_ui(adjustable, |ui| {
         if percent_fits {
             volume_percent(app, ui, shown);
@@ -1548,9 +1554,11 @@ mod player_bar_tint_tests {
     /// The saved volumes go first, then the percentage, then full screen.
     #[test]
     fn the_volume_extras_go_before_the_full_screen_button() {
-        assert_eq!(volume_extras_fit(320.0), (false, false));
-        assert_eq!(volume_extras_fit(600.0), (true, true));
-        let (percent, profiles) = volume_extras_fit(400.0);
+        assert_eq!(volume_extras_fit(320.0, true, true), (false, false));
+        assert_eq!(volume_extras_fit(600.0, true, true), (true, true));
+        let (percent, profiles) = volume_extras_fit(400.0, true, true);
         assert!(percent && !profiles);
+        assert_eq!(volume_extras_fit(600.0, false, false), (false, false));
+        assert_eq!(volume_extras_fit(400.0, false, true), (false, true));
     }
 }

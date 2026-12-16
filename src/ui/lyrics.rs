@@ -5,7 +5,9 @@ use egui::{Align, Color32, Frame, Layout, Margin, Rect, Sense, UiBuilder, pos2, 
 use crate::app::App;
 use crate::i18n::{gettext, pgettext};
 use crate::model::{Action, Loadable};
+use crate::settings::{FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenUpNext};
 use crate::theme::{self, Icon};
+use crate::util;
 
 use super::widgets;
 
@@ -432,8 +434,9 @@ pub fn fullscreen(app: &mut App, ui: &mut egui::Ui) {
                 app.actions.push(Action::ToggleLyricsMilkdrop);
             }
             let top = theme::titlebar_inset(ui.ctx()) + 24.0;
+            overlays(app, ui, rect, top);
             if app.now_playing().is_some()
-                && (rect.width() >= COVER_BESIDE_MIN_WIDTH || app.settings.fullscreen_art_only)
+                && (rect.width() >= COVER_BESIDE_MIN_WIDTH || !app.fullscreen_options().lyrics)
             {
                 with_cover(app, ui, rect, top);
                 return;
@@ -476,9 +479,15 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
     // The cover moves aside only for words to read. While they load it
     // stays in the middle, so a song that turns out to have none never
     // moves at all.
-    let art_only = app.settings.fullscreen_art_only;
-    let words =
-        !art_only && matches!(&app.lyrics, Loadable::Loaded(Some(lyrics)) if !lyrics.instrumental);
+    let options = app.fullscreen_options();
+    let info = cover_info_height(&options);
+    let lyrics_layout = Layout::top_down(match options.lyrics_align {
+        FullscreenAlign::Left => Align::Min,
+        FullscreenAlign::Center => Align::Center,
+        FullscreenAlign::Right => Align::Max,
+    });
+    let words = options.lyrics
+        && matches!(&app.lyrics, Loadable::Loaded(Some(lyrics)) if !lyrics.instrumental);
     // The queue docks right while its flag is on, in both arrangements.
     // Without it the room below is untouched, preserving the stock layout.
     let gap = 64.0;
@@ -506,10 +515,10 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
         if app.show_queue_panel {
             // The cover docks left; the lyrics take the middle that remains.
             let room = lyrics_end - below.left();
-            let side = (room * 0.42).min(below.height() - 90.0).clamp(160.0, 520.0);
+            let side = (room * 0.42).min(below.height() - info).clamp(160.0, 520.0);
             let column = Rect::from_min_size(
-                pos2(below.left(), below.center().y - (side + 90.0) / 2.0),
-                vec2(side, side + 90.0),
+                pos2(below.left(), below.center().y - (side + info) / 2.0),
+                vec2(side, side + info),
             );
             big_cover(app, ui, column, Align::Min);
             let lyrics_avail = lyrics_end - column.right() - gap;
@@ -521,25 +530,25 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
                 pos2(lyrics_x, below.top()),
                 pos2(lyrics_x + lyrics_width, below.bottom()),
             );
-            let mut content = ui.new_child(UiBuilder::new().max_rect(lyrics));
+            let mut content = ui.new_child(UiBuilder::new().max_rect(lyrics).layout(lyrics_layout));
             fullscreen_contents(app, &mut content);
         } else {
             // The cover and the lyrics are one group, centred in the window.
             let side = (below.width() * 0.38)
-                .min(below.height() - 90.0)
+                .min(below.height() - info)
                 .clamp(200.0, 520.0);
             let lyrics_width = (below.width() - side - gap).min(LYRICS_BESIDE_WIDTH);
             let left = below.center().x - (side + gap + lyrics_width) / 2.0;
             let column = Rect::from_min_size(
-                pos2(left, below.center().y - (side + 90.0) / 2.0),
-                vec2(side, side + 90.0),
+                pos2(left, below.center().y - (side + info) / 2.0),
+                vec2(side, side + info),
             );
             big_cover(app, ui, column, Align::Min);
             let lyrics = Rect::from_min_max(
                 pos2(column.right() + gap, below.top()),
                 pos2(column.right() + gap + lyrics_width, below.bottom()),
             );
-            let mut content = ui.new_child(UiBuilder::new().max_rect(lyrics));
+            let mut content = ui.new_child(UiBuilder::new().max_rect(lyrics).layout(lyrics_layout));
             fullscreen_contents(app, &mut content);
         }
     } else {
@@ -550,12 +559,12 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
         // Without the queue the span is the whole room, matching the stock
         // centred cover exactly.
         let min_side = if app.show_queue_panel { 160.0 } else { 200.0 };
-        let side = (span.height() - 140.0)
+        let side = (span.height() - info - 50.0)
             .min(span.width() * 0.5)
             .clamp(min_side, 560.0);
-        let column = Rect::from_center_size(span.center(), vec2(side, side + 90.0));
+        let column = Rect::from_center_size(span.center(), vec2(side, side + info));
         big_cover(app, ui, column, Align::Center);
-        if art_only {
+        if !options.lyrics || options.auto_hide_lyrics {
             return;
         }
         // Why there are no words, quietly, under the song, or that they
@@ -652,32 +661,343 @@ fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
             .layout(Layout::top_down(align)),
     );
     text.spacing_mut().item_spacing.y = 4.0;
+    let options = app.fullscreen_options();
+    let title = if options.trim_title {
+        trim_title(&now.title)
+    } else {
+        now.title.clone()
+    };
     text.add(
         egui::Label::new(
-            egui::RichText::new(&now.title)
+            egui::RichText::new(title)
                 .font(theme::semibold(22.0))
                 .color(Color32::WHITE),
         )
         .truncate(),
     );
+    let artists = if options.show_all_artists || now.artists.is_empty() {
+        now.subtitle.clone()
+    } else {
+        now.artists[0].name.clone()
+    };
     text.add(
         egui::Label::new(
-            egui::RichText::new(&now.subtitle)
+            egui::RichText::new(artists)
                 .font(theme::regular(14.0))
                 .color(Color32::from_gray(225)),
         )
         .truncate(),
     );
-    if app.settings.fullscreen_art_only && !now.album_name.is_empty() {
+    let album = match options.show_album {
+        FullscreenAlbum::Never => None,
+        FullscreenAlbum::Always => Some(now.album_name.clone()),
+        FullscreenAlbum::WithYear => Some(match app.now_playing_year() {
+            Some(year) if !now.album_name.is_empty() => {
+                format!("{} \u{2022} {year}", now.album_name)
+            }
+            _ => now.album_name.clone(),
+        }),
+    };
+    if let Some(album) = album.filter(|album| !album.is_empty()) {
         text.add(
             egui::Label::new(
-                egui::RichText::new(&now.album_name)
+                egui::RichText::new(album)
                     .font(theme::regular(13.0))
                     .color(Color32::from_gray(170)),
             )
             .truncate(),
         );
     }
+    if options.player_controls {
+        text.add_space(6.0);
+        cover_controls(app, &mut text, &now, column.width());
+    }
+    if options.progress_bar {
+        text.add_space(4.0);
+        cover_progress(app, &mut text, &now, column.width(), options.remaining_time);
+    }
+}
+
+/// A lyric line laid out within `wrap`, its rows aligned as the column is:
+/// the Full Screen extension can set the lyrics to the centre or the right.
+fn aligned_line(
+    ui: &egui::Ui,
+    text: &str,
+    font: egui::FontId,
+    color: Color32,
+    wrap: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let halign = ui.layout().horizontal_align();
+    if halign == Align::Min || fastframe_ui::bidi::has_rtl(text) {
+        return crate::bidi::layout(ui.painter(), text, font, color, wrap, usize::MAX, None);
+    }
+    let mut job = egui::text::LayoutJob::simple(text.to_owned(), font, color, wrap);
+    job.halign = halign;
+    ui.painter().layout_job(job)
+}
+
+/// How much room the cover's column needs below the cover for what the
+/// options show there.
+fn cover_info_height(options: &crate::settings::FullscreenSettings) -> f32 {
+    let mut height = 90.0;
+    if options.show_album != FullscreenAlbum::Never {
+        height += 20.0;
+    }
+    if options.player_controls {
+        height += 40.0;
+    }
+    if options.progress_bar {
+        height += 26.0;
+    }
+    height
+}
+
+/// A title without what versions add to it: "(Remastered 2011)",
+/// "[Live]", "- Radio Edit" and the like.
+fn trim_title(title: &str) -> String {
+    let mut out = String::with_capacity(title.len());
+    let mut depth = 0usize;
+    for c in title.chars() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    let cut = match out.find(" - ") {
+        Some(at) if at > 0 => &out[..at],
+        _ => out.as_str(),
+    };
+    let cut = cut.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cut.is_empty() {
+        title.to_owned()
+    } else {
+        cut
+    }
+}
+
+/// Shuffle, previous, play or pause, next and repeat, in a row under the
+/// song, as wide as the cover.
+fn cover_controls(app: &mut App, ui: &mut egui::Ui, now: &crate::app::NowPlaying, width: f32) {
+    let palette = theme::Palette::dark();
+    let quiet = Color32::from_gray(200);
+    let (row, _) = ui.allocate_exact_size(vec2(width, 34.0), Sense::hover());
+    let locale = app.locale;
+    let buttons: [(Icon, f32, Color32, String, Action); 5] = [
+        (
+            Icon::Shuffle,
+            16.0,
+            if now.shuffle { palette.accent } else { quiet },
+            gettext(locale, "Shuffle").to_string(),
+            Action::ToggleShuffle,
+        ),
+        (
+            Icon::SkipBackFilled,
+            18.0,
+            Color32::WHITE,
+            gettext(locale, "Previous").to_string(),
+            Action::Previous,
+        ),
+        (
+            if now.playing {
+                Icon::PauseFilled
+            } else {
+                Icon::PlayFilled
+            },
+            24.0,
+            Color32::WHITE,
+            if now.playing {
+                gettext(locale, "Pause").to_string()
+            } else {
+                gettext(locale, "Play").to_string()
+            },
+            Action::TogglePlay,
+        ),
+        (
+            Icon::SkipForwardFilled,
+            18.0,
+            Color32::WHITE,
+            gettext(locale, "Next").to_string(),
+            Action::Next,
+        ),
+        (
+            if now.repeat == crate::player::RepeatMode::Track {
+                Icon::Repeat1
+            } else {
+                Icon::Repeat
+            },
+            16.0,
+            if now.repeat == crate::player::RepeatMode::Off {
+                quiet
+            } else {
+                palette.accent
+            },
+            gettext(locale, "Repeat").to_string(),
+            Action::CycleRepeat,
+        ),
+    ];
+    // Spread across the cover's width, the play button in the middle.
+    let slot = width / buttons.len() as f32;
+    for (index, (icon, size, color, tip, action)) in buttons.into_iter().enumerate() {
+        let center = pos2(row.left() + slot * (index as f32 + 0.5), row.center().y);
+        let side = theme::icon_button_side(ui.ctx(), size);
+        let rect = Rect::from_center_size(center, vec2(side, side));
+        let clicked = theme::icon_button_at(
+            ui,
+            ui.scope_id().with(("fullscreen-control", index)),
+            rect,
+            icon,
+            size,
+            color,
+            Color32::WHITE,
+            false,
+            &tip,
+        )
+        .clicked();
+        if clicked && now.can_control {
+            app.actions.push(action);
+        }
+    }
+}
+
+/// The song's progress under it, with the time played and its length or
+/// what is left; drag or click it to seek.
+fn cover_progress(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    now: &crate::app::NowPlaying,
+    width: f32,
+    remaining: bool,
+) {
+    let palette = theme::Palette::dark();
+    let (row, _) = ui.allocate_exact_size(vec2(width, 20.0), Sense::hover());
+    let label_width = 40.0;
+    let font = theme::regular(11.5);
+    let color = Color32::from_gray(200);
+    let position = app
+        .seek_preview
+        .map(|fraction| (fraction * now.duration_ms as f32) as u32)
+        .unwrap_or(now.position_ms);
+    ui.painter().text(
+        pos2(row.left(), row.center().y),
+        egui::Align2::LEFT_CENTER,
+        util::format_duration_ms(position),
+        font.clone(),
+        color,
+    );
+    let end = if remaining {
+        format!(
+            "-{}",
+            util::format_duration_ms(now.duration_ms.saturating_sub(position))
+        )
+    } else {
+        util::format_duration_ms(now.duration_ms)
+    };
+    ui.painter().text(
+        pos2(row.right(), row.center().y),
+        egui::Align2::RIGHT_CENTER,
+        end,
+        font,
+        color,
+    );
+    let bar = Rect::from_min_max(
+        pos2(row.left() + label_width, row.top() + 2.0),
+        pos2(row.right() - label_width, row.bottom() - 2.0),
+    );
+    let fraction = if now.duration_ms > 0 {
+        position as f32 / now.duration_ms as f32
+    } else {
+        0.0
+    };
+    match widgets::thin_slider_at(
+        ui,
+        &palette,
+        ui.scope_id().with("fullscreen-progress"),
+        &gettext(app.locale, "Playback position (%)"),
+        fraction,
+        bar,
+        None,
+    ) {
+        widgets::SliderEvent::Dragging(value) => app.seek_preview = Some(value),
+        widgets::SliderEvent::Committed(value) => {
+            app.seek_preview = None;
+            app.actions
+                .push(Action::Seek((value * now.duration_ms as f32) as u32));
+        }
+        widgets::SliderEvent::None => {}
+    }
+}
+
+/// The clock at the top and the next song's card in the top right corner,
+/// each as the options ask.
+fn overlays(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
+    let options = app.fullscreen_options();
+    if options.clock {
+        let now = jiff::Zoned::now();
+        ui.painter().text(
+            pos2(rect.center().x, rect.top() + top + 4.0),
+            egui::Align2::CENTER_TOP,
+            now.strftime("%-I:%M %p").to_string(),
+            theme::semibold(16.0),
+            Color32::from_gray(235),
+        );
+        // Wake for the next minute, not every frame.
+        let seconds = u64::try_from(now.second()).unwrap_or(0).min(59);
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs(60 - seconds));
+    }
+    let Some(now) = app.now_playing() else {
+        return;
+    };
+    let left_ms = now.duration_ms.saturating_sub(now.position_ms);
+    let show = match options.up_next {
+        FullscreenUpNext::Never => false,
+        FullscreenUpNext::Always => true,
+        FullscreenUpNext::Smart => {
+            now.duration_ms > 0 && left_ms <= options.up_next_seconds.saturating_mul(1000)
+        }
+    };
+    if !show || app.show_queue_panel {
+        return;
+    }
+    let Some(next) = app.up_next().cloned() else {
+        return;
+    };
+    let art = next.image(64).map(str::to_owned);
+    let name = if options.trim_title {
+        trim_title(next.name())
+    } else {
+        next.name().to_owned()
+    };
+    let line = format!("{name} \u{2022} {}", next.subtitle());
+    let art_side = 56.0;
+    let right = rect.right() - 48.0;
+    let y = rect.top() + top + 44.0;
+    let art_rect = Rect::from_min_size(pos2(right - art_side, y), vec2(art_side, art_side));
+    widgets::paint_cover(
+        ui,
+        &theme::Palette::dark(),
+        art.as_deref(),
+        art_rect,
+        6.0,
+        Icon::Music,
+        Some(app.backend.art()),
+    );
+    let text_right = art_rect.left() - 12.0;
+    ui.painter().text(
+        pos2(text_right, art_rect.top() + 14.0),
+        egui::Align2::RIGHT_CENTER,
+        gettext(app.locale, "UP NEXT"),
+        theme::semibold(11.0),
+        Color32::from_gray(220),
+    );
+    let max_width = (rect.width() * 0.4).max(120.0);
+    let galley = ui
+        .painter()
+        .layout(line, theme::semibold(13.0), Color32::WHITE, max_width);
+    let pos = pos2(text_right - galley.size().x, art_rect.top() + 26.0);
+    ui.painter().galley(pos, galley, Color32::WHITE);
 }
 
 fn fullscreen_content_width(viewport_width: f32) -> f32 {
@@ -805,10 +1125,34 @@ fn background(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     if milkdrop_backdrop(app, ui, rect) {
         return;
     }
+    let options = app.fullscreen_options();
     let art = app
         .now_playing()
         .and_then(|now| preferred_backdrop_art(now.art_small, now.art_url));
     let painter = ui.painter().with_clip_rect(rect);
+    let brightness = options.background_brightness.clamp(0.2, 2.0);
+    let solid = match options.background {
+        FullscreenBackground::AlbumArt => None,
+        FullscreenBackground::DynamicColor => Some(
+            app.tint_for(art.as_deref())
+                .unwrap_or(Color32::from_gray(0x50)),
+        ),
+        FullscreenBackground::StaticColor => {
+            let [r, g, b] = options.static_color;
+            Some(Color32::from_rgb(r, g, b))
+        }
+    };
+    if let Some(color) = solid {
+        // One fill, darkened downwards as the art is, so the words read.
+        let shade = |light: f32| {
+            let scale = (light * brightness).min(1.0);
+            let channel = |c: u8| (f32::from(c) * scale).round() as u8;
+            Color32::from_rgb(channel(color.r()), channel(color.g()), channel(color.b()))
+        };
+        let [top, bottom] = BACKDROP_LIGHT.map(shade);
+        painter.add(widgets::vertical_gradient(rect, top, bottom));
+        return;
+    }
     let image = app
         .lyrics_backdrop
         .texture(ui.ctx(), app.backend.art(), art.as_deref())
@@ -819,7 +1163,8 @@ fn background(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     let (tint, veil) = backdrop_layers(image.map(|_| app.lyrics_backdrop.is_opaque()));
     if let (Some((texture, size)), Some(tint)) = (image, tint) {
         let uv = cover_uv(rect.size(), size);
-        let tint = tint.map(Color32::from_gray);
+        let tint =
+            tint.map(|gray| Color32::from_gray((f32::from(gray) * brightness).min(255.0) as u8));
         painter.add(shaded_image(texture, rect, uv, tint));
     }
     if let Some(veil) = veil {
@@ -910,7 +1255,7 @@ fn fullscreen_header(app: &mut App, ui: &mut egui::Ui) {
             {
                 app.actions.push(Action::SetLyricsFullscreen(false));
             }
-            let art_only = app.settings.fullscreen_art_only;
+            let art_only = !app.fullscreen_options().lyrics;
             let tip = if art_only {
                 gettext(app.locale, "Show lyrics (L)")
             } else {
@@ -921,7 +1266,9 @@ fn fullscreen_header(app: &mut App, ui: &mut egui::Ui) {
             } else {
                 palette.text
             };
-            if theme::icon_button(ui, Icon::Mic, 18.0, color, palette.text, &tip).clicked() {
+            if app.settings.extensions.fullscreen
+                && theme::icon_button(ui, Icon::Mic, 18.0, color, palette.text, &tip).clicked()
+            {
                 app.actions.push(Action::ToggleFullscreenArtOnly);
             }
             if art_only {
@@ -1128,8 +1475,7 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                 // Untimed words have nowhere to jump to, but a click on them
                 // is still on a line, so it must not reach the backdrop.
                 let sense = Sense::click();
-                let galley =
-                    crate::bidi::layout(ui.painter(), text, font, color, wrap, usize::MAX, None);
+                let galley = aligned_line(ui, text, font, color, wrap);
                 let galley = scaled(galley, scale);
                 let center = ui.cursor().top() + galley.size().y * 0.5;
                 let edge = ((center - viewport.top()).min(viewport.bottom() - center)

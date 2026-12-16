@@ -4975,6 +4975,17 @@ impl App {
                     .is_none_or(|at| at.elapsed() > Duration::from_secs(20))
             {
                 self.refresh_queue(false);
+            } else if self.fullscreen_wants_queue()
+                && !self.queue.is_loading()
+                && self
+                    .queue_fetched_at
+                    .is_none_or(|at| at.elapsed() > Duration::from_secs(3))
+                && (self.queue_is_stale()
+                    || self
+                        .queue_fetched_at
+                        .is_none_or(|at| at.elapsed() > Duration::from_secs(20)))
+            {
+                self.refresh_queue(false);
             }
             if self.show_friends_panel && !self.friends_in_flight {
                 match self.friends_fetched_at.map(|at| at.elapsed()) {
@@ -5742,6 +5753,68 @@ impl App {
             *shared = eq_settings(&self.settings);
         }
         self.settings_dirty = true;
+    }
+
+    /// Full screen's options: the Full Screen extension's while it is on,
+    /// Spotifast's own otherwise.
+    pub fn fullscreen_options(&self) -> crate::settings::FullscreenSettings {
+        if self.settings.extensions.fullscreen {
+            self.settings.fullscreen.clone()
+        } else {
+            crate::settings::FullscreenSettings::stock()
+        }
+    }
+
+    /// Whether full screen shows something only the queue knows: the next
+    /// song, or the year of the playing one's album.
+    fn fullscreen_wants_queue(&self) -> bool {
+        use crate::settings::{FullscreenAlbum, FullscreenUpNext};
+        let options = self.fullscreen_options();
+        self.lyrics_fullscreen.is_some()
+            && (options.up_next != FullscreenUpNext::Never
+                || options.show_album == FullscreenAlbum::WithYear)
+    }
+
+    /// Whether the queue on hand was fetched for another song than the one
+    /// playing now.
+    fn queue_is_stale(&self) -> bool {
+        let Some(now) = self.now_playing() else {
+            return false;
+        };
+        match &self.queue {
+            Loadable::Loaded(queue) => queue
+                .currently_playing
+                .as_ref()
+                .is_none_or(|item| item.uri() != now.uri),
+            _ => true,
+        }
+    }
+
+    /// The song after this one in the queue, if the queue on hand is this
+    /// song's.
+    pub fn up_next(&self) -> Option<&crate::api::models::PlayableItem> {
+        if self.queue_is_stale() {
+            return None;
+        }
+        match &self.queue {
+            Loadable::Loaded(queue) => queue.queue.first(),
+            _ => None,
+        }
+    }
+
+    /// The year the playing song's album came out, from the queue.
+    pub fn now_playing_year(&self) -> Option<String> {
+        if self.queue_is_stale() {
+            return None;
+        }
+        let Loadable::Loaded(queue) = &self.queue else {
+            return None;
+        };
+        let Some(crate::api::models::PlayableItem::Track(track)) = &queue.currently_playing else {
+            return None;
+        };
+        let date = track.album.as_ref()?.release_date.as_deref()?;
+        date.get(..4).map(str::to_owned)
     }
 
     /// Note that a setting changed, so the file is saved shortly.
@@ -14168,7 +14241,7 @@ impl App {
                 }
             }
             Action::ToggleFullscreenArtOnly => {
-                self.settings.fullscreen_art_only = !self.settings.fullscreen_art_only;
+                self.settings.fullscreen.lyrics = !self.settings.fullscreen.lyrics;
                 self.mark_settings_dirty();
             }
             Action::ToggleLyricsPanel => {
