@@ -964,13 +964,11 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
 
 /// What the right of the bar always holds, in points: the volume slider and
 /// its button, the devices, queue and lyrics buttons, and the gaps.
-const EXTRAS_WIDTH: f32 = 92.0
-    + 4.0 * (18.0 + theme::ICON_BUTTON_PAD)
-    + 4.0 * 6.0
-    + 4.0
-    + VOLUME_PERCENT_WIDTH
-    + 6.0
-    + 3.0 * (PROFILE_ICON + theme::ICON_BUTTON_PAD + 6.0);
+const EXTRAS_WIDTH: f32 = 92.0 + 4.0 * (18.0 + theme::ICON_BUTTON_PAD) + 4.0 * 6.0 + 4.0;
+/// The room the volume percentage takes, with its gap.
+const PERCENT_ROOM: f32 = VOLUME_PERCENT_WIDTH + 6.0;
+/// The room the three saved volume buttons take, with their gaps.
+const PROFILES_ROOM: f32 = 3.0 * (PROFILE_ICON + theme::ICON_BUTTON_PAD + 6.0);
 
 /// The volume in percent beside the slider, wide enough for "100%".
 const VOLUME_PERCENT_WIDTH: f32 = 36.0;
@@ -1070,6 +1068,16 @@ fn full_screen_button_fits(room: f32) -> bool {
     room >= EXTRAS_WIDTH + 18.0 + theme::ICON_BUTTON_PAD + 6.0 + TRANSPORT_GAP
 }
 
+/// Whether the volume percentage, and then the saved volume buttons, have
+/// room beside everything else. They give way before the full screen button.
+fn volume_extras_fit(room: f32) -> (bool, bool) {
+    let base = EXTRAS_WIDTH + 18.0 + theme::ICON_BUTTON_PAD + 6.0 + TRANSPORT_GAP;
+    (
+        room >= base + PERCENT_ROOM,
+        room >= base + PERCENT_ROOM + PROFILES_ROOM,
+    )
+}
+
 fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_right: f32) {
     let palette = app.palette;
     ui.spacing_mut().item_spacing.x = 6.0;
@@ -1098,8 +1106,11 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
             app.actions.push(Action::SetLyricsFullscreen(!inside));
         }
     }
+    let (percent_fits, profiles_fit) = volume_extras_fit(room);
     let controls = ui.add_enabled_ui(adjustable, |ui| {
-        volume_percent(app, ui, shown);
+        if percent_fits {
+            volume_percent(app, ui, shown);
+        }
         match thin_slider(
             ui,
             &palette,
@@ -1143,7 +1154,9 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
         {
             app.actions.push(Action::ToggleMute);
         }
-        volume_profiles(app, ui, volume);
+        if profiles_fit {
+            volume_profiles(app, ui, volume);
+        }
     });
     if !adjustable {
         ui.interact(
@@ -1530,5 +1543,14 @@ mod player_bar_tint_tests {
     fn the_full_screen_button_goes_when_the_bar_is_tight() {
         assert!(full_screen_button_fits(320.0));
         assert!(!full_screen_button_fits(200.0));
+    }
+
+    /// The saved volumes go first, then the percentage, then full screen.
+    #[test]
+    fn the_volume_extras_go_before_the_full_screen_button() {
+        assert_eq!(volume_extras_fit(320.0), (false, false));
+        assert_eq!(volume_extras_fit(600.0), (true, true));
+        let (percent, profiles) = volume_extras_fit(400.0);
+        assert!(percent && !profiles);
     }
 }
