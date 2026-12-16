@@ -895,6 +895,12 @@ const HELD_COVERS: usize = 64;
 #[derive(Default)]
 pub struct LyricsBackdrop {
     uri: Option<String>,
+    /// The blur `texture` was made with.
+    blur: f32,
+    /// The last song's backdrop and when the new one arrived, to fade
+    /// from one to the other.
+    previous: Option<egui::TextureHandle>,
+    arrived: Option<Instant>,
     requested: bool,
     retry_at: Option<Instant>,
     pending: Option<std::sync::mpsc::Receiver<Result<Option<egui::ColorImage>, String>>>,
@@ -921,9 +927,22 @@ impl LyricsBackdrop {
         loader: &ArtLoader,
         uri: Option<&str>,
     ) -> Option<&egui::TextureHandle> {
-        if self.uri.as_deref() != uri {
+        self.texture_blurred(ctx, loader, uri, LYRICS_BLUR)
+    }
+
+    /// [`Self::texture`] blurred by `blur`, as the Full Screen extension
+    /// asks.
+    pub fn texture_blurred(
+        &mut self,
+        ctx: &egui::Context,
+        loader: &ArtLoader,
+        uri: Option<&str>,
+        blur: f32,
+    ) -> Option<&egui::TextureHandle> {
+        if self.uri.as_deref() != uri || (self.blur - blur).abs() > f32::EPSILON {
             *self = Self {
                 uri: uri.map(str::to_owned),
+                blur,
                 texture: self.texture.take().filter(|_| uri.is_some()),
                 opaque: self.opaque,
                 ..Default::default()
@@ -939,11 +958,12 @@ impl LyricsBackdrop {
             let ctx = ctx.clone();
             let inner = Arc::clone(&loader.inner);
             let url = uri.to_string();
+            let blur = self.blur;
             loader.inner.runtime.spawn(async move {
                 let result = match inner.fetch(&url).await {
                     Ok(bytes) => inner
                         .runtime
-                        .spawn_blocking(move || blurred_background(&bytes, LYRICS_BLUR))
+                        .spawn_blocking(move || blurred_backdrop(&bytes, blur))
                         .await
                         .map_err(|error| error.to_string()),
                     Err(error) => Err(error),
@@ -958,6 +978,8 @@ impl LyricsBackdrop {
                     self.opaque = image
                         .as_ref()
                         .is_some_and(|image| image.pixels().iter().all(|pixel| pixel.a() == 255));
+                    self.previous = self.texture.take();
+                    self.arrived = Some(Instant::now());
                     self.texture = image.map(|image| {
                         ctx.load_texture("lyrics-backdrop", image, egui::TextureOptions::LINEAR)
                     });
@@ -980,6 +1002,12 @@ impl LyricsBackdrop {
     /// whatever is painted behind it through them.
     pub fn is_opaque(&self) -> bool {
         self.opaque
+    }
+
+    /// The backdrop before this one, and how long ago this one arrived,
+    /// while a fade from one to the other may still be under way.
+    pub fn fading_from(&self) -> Option<(&egui::TextureHandle, Duration)> {
+        Some((self.previous.as_ref()?, self.arrived?.elapsed()))
     }
 }
 
@@ -1117,7 +1145,24 @@ fn blurred_background(bytes: &[u8], sigma: f32) -> Option<egui::ColorImage> {
 }
 
 fn blurred_image(image: image::DynamicImage, sigma: f32) -> egui::ColorImage {
-    let image = image.thumbnail(256, 256).blur(sigma).to_rgba8();
+    blurred_image_at(image, sigma, 256)
+}
+
+/// The full-window backdrop: a light blur shows detail, which a small
+/// picture stretched over the window would lose.
+fn blurred_backdrop(bytes: &[u8], sigma: f32) -> Option<egui::ColorImage> {
+    let side = if sigma < 4.0 { 1024 } else { 256 };
+    Some(blurred_image_at(decode(bytes).ok()?, sigma, side))
+}
+
+fn blurred_image_at(image: image::DynamicImage, sigma: f32, side: u32) -> egui::ColorImage {
+    let image = image.thumbnail(side, side);
+    // No blur keeps the picture sharp.
+    let image = if sigma < 0.5 {
+        image.to_rgba8()
+    } else {
+        image.blur(sigma).to_rgba8()
+    };
     egui::ColorImage::from_rgba_unmultiplied(
         [image.width() as usize, image.height() as usize],
         image.as_raw(),

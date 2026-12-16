@@ -262,10 +262,22 @@ pub enum FullscreenBackground {
     /// The cover, blurred and dimmed.
     #[default]
     AlbumArt,
+    /// The first artist's picture, blurred and dimmed.
+    ArtistArt,
     /// The cover's own colour, as one fill.
     DynamicColor,
     /// One colour of the listener's choice.
     StaticColor,
+}
+
+/// When full screen's colours turn dark, for a light background.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FullscreenInvert {
+    #[default]
+    Never,
+    Always,
+    /// When the background is light.
+    Auto,
 }
 
 /// Full screen's options, after Spicetify's Full Screen extension.
@@ -299,6 +311,17 @@ pub struct FullscreenSettings {
     pub static_color: [u8; 3],
     /// How bright the background is against Spotifast's own, 0.2..=2.
     pub background_brightness: f32,
+    /// How much the picture behind is blurred, 0..=40.
+    pub background_blur: f32,
+    /// The picture behind drifts and turns slowly.
+    pub animated_background: bool,
+    /// How fast it drifts, 0.05..=1.
+    pub animation_speed: f32,
+    /// Seconds a new song's background takes to fade in; 0 swaps at once.
+    pub background_fade: f32,
+    /// The cover and the song fade in when the song changes.
+    pub song_change_animation: bool,
+    pub invert_colors: FullscreenInvert,
 }
 
 /// The extensions ported from Spicetify, each switched on or off as a whole.
@@ -340,6 +363,12 @@ impl FullscreenSettings {
             background: FullscreenBackground::AlbumArt,
             static_color: [0x78, 0x78, 0x78],
             background_brightness: 1.0,
+            background_blur: 9.0,
+            animated_background: false,
+            animation_speed: 0.25,
+            background_fade: 0.0,
+            song_change_animation: false,
+            invert_colors: FullscreenInvert::Never,
         }
     }
 }
@@ -364,6 +393,12 @@ impl Default for FullscreenSettings {
             background: FullscreenBackground::AlbumArt,
             static_color: [0x78, 0x78, 0x78],
             background_brightness: 1.0,
+            background_blur: 32.0,
+            animated_background: false,
+            animation_speed: 0.25,
+            background_fade: 1.0,
+            song_change_animation: true,
+            invert_colors: FullscreenInvert::Never,
         }
     }
 }

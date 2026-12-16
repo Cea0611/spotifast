@@ -676,6 +676,9 @@ pub struct App {
     load_generation: u64,
     pub album_pages: HashMap<String, AlbumPage>,
     pub artist_pages: HashMap<String, ArtistPage>,
+    /// Artists' pictures by artist id, for the Full Screen extension's
+    /// artist background; `None` for an artist without one.
+    fullscreen_artist_art: HashMap<String, Option<String>>,
     /// Never reset on page eviction or account reset, so old replies cannot match.
     artist_top_tracks_generation: u64,
     pub show_pages: HashMap<String, ShowPage>,
@@ -1476,6 +1479,7 @@ impl App {
             load_generation: 0,
             album_pages: HashMap::new(),
             artist_pages: HashMap::new(),
+            fullscreen_artist_art: HashMap::new(),
             artist_top_tracks_generation: 0,
             show_pages: HashMap::new(),
             radio_pages: HashMap::new(),
@@ -5763,6 +5767,18 @@ impl App {
         } else {
             crate::settings::FullscreenSettings::stock()
         }
+    }
+
+    /// The playing song's first artist's picture, asked for once per artist.
+    /// `None` until it arrives, or when the artist has none.
+    pub fn now_playing_artist_art(&mut self) -> Option<String> {
+        let id = self.now_playing()?.artists.first()?.id.clone()?;
+        if let Some(art) = self.fullscreen_artist_art.get(&id) {
+            return art.clone();
+        }
+        self.fullscreen_artist_art.insert(id.clone(), None);
+        self.backend.api(ApiRequest::Artist { id });
+        None
     }
 
     /// Whether full screen shows something only the queue knows: the next
@@ -10215,6 +10231,13 @@ impl App {
                 }
             }
             ApiResponse::Artist { id, result } => {
+                if let Some(art) = self.fullscreen_artist_art.get_mut(&id) {
+                    *art = result
+                        .as_ref()
+                        .ok()
+                        .and_then(|artist| pick_image(&artist.images, 640))
+                        .map(str::to_owned);
+                }
                 if let Ok(artist) = &result {
                     if let Some(image) = pick_image(&artist.images, 64) {
                         self.tint_for(Some(image));

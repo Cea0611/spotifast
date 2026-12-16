@@ -5,7 +5,9 @@ use egui::{Align, Color32, Frame, Layout, Margin, Rect, Sense, UiBuilder, pos2, 
 use crate::app::App;
 use crate::i18n::{gettext, pgettext};
 use crate::model::{Action, Loadable};
-use crate::settings::{FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenUpNext};
+use crate::settings::{
+    FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenInvert, FullscreenUpNext,
+};
 use crate::theme::{self, Icon};
 use crate::util;
 
@@ -597,7 +599,7 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
             egui::Align2::CENTER_TOP,
             heading,
             theme::semibold(13.0),
-            Color32::from_gray(200),
+            ink(ui, 200),
         );
         if matches!(app.lyrics, Loadable::Failed(_)) {
             let retry = Rect::from_center_size(
@@ -610,7 +612,7 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
                     .layout(Layout::top_down(Align::Center)),
             );
             let label = gettext(app.locale, "Try again");
-            if theme::pill_button(&mut retry_ui, &theme::Palette::dark(), &label, false).clicked() {
+            if theme::pill_button(&mut retry_ui, &fs_palette(ui), &label, false).clicked() {
                 app.actions.push(Action::RetryLyrics);
             }
             return;
@@ -620,7 +622,7 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
             egui::Align2::CENTER_TOP,
             detail,
             theme::regular(13.0),
-            Color32::from_gray(170),
+            ink(ui, 170),
         );
     }
 }
@@ -628,6 +630,49 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
 /// The playing song's cover filling the top of `column`, with its title and
 /// artists beneath, aligned to its left edge or centred.
 fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
+    let Some(uri) = app.now_playing().map(|now| now.uri) else {
+        return;
+    };
+    if !app.fullscreen_options().song_change_animation {
+        big_cover_at(app, ui, column, align);
+        return;
+    }
+    // A new song's cover and words rise into place as they fade in.
+    let id = egui::Id::unique("fullscreen-song-change");
+    let time = ui.input(|input| input.time);
+    let since = match ui.ctx().data(|data| data.get_temp::<(String, f64)>(id)) {
+        Some((shown, at)) if shown == uri => time - at,
+        Some(_) => {
+            ui.ctx().data_mut(|data| data.insert_temp(id, (uri, time)));
+            0.0
+        }
+        // Opening full screen shows the song as it is.
+        None => {
+            ui.ctx()
+                .data_mut(|data| data.insert_temp(id, (uri, time - 1.0)));
+            1.0
+        }
+    };
+    let appear = (since as f32 / SONG_CHANGE_SECONDS).clamp(0.0, 1.0);
+    let eased = appear * appear * (3.0 - 2.0 * appear);
+    if appear < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    ui.scope(|ui| {
+        ui.multiply_opacity(eased);
+        big_cover_at(
+            app,
+            ui,
+            column.translate(vec2(0.0, (1.0 - eased) * 24.0)),
+            align,
+        );
+    });
+}
+
+/// How long a new song's cover takes to rise into place.
+const SONG_CHANGE_SECONDS: f32 = 0.6;
+
+fn big_cover_at(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
     let Some(now) = app.now_playing() else {
         return;
     };
@@ -645,7 +690,7 @@ fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
     );
     widgets::playing_cover(
         ui,
-        &theme::Palette::dark(),
+        &fs_palette(ui),
         app.backend.art(),
         "fullscreen-lyrics",
         now.art_url.as_deref().or(now.art_small.as_deref()),
@@ -671,7 +716,7 @@ fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
         egui::Label::new(
             egui::RichText::new(title)
                 .font(theme::semibold(22.0))
-                .color(Color32::WHITE),
+                .color(ink(ui, 255)),
         )
         .truncate(),
     );
@@ -684,7 +729,7 @@ fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
         egui::Label::new(
             egui::RichText::new(artists)
                 .font(theme::regular(14.0))
-                .color(Color32::from_gray(225)),
+                .color(ink(ui, 225)),
         )
         .truncate(),
     );
@@ -703,7 +748,7 @@ fn big_cover(app: &mut App, ui: &mut egui::Ui, column: Rect, align: Align) {
             egui::Label::new(
                 egui::RichText::new(album)
                     .font(theme::regular(13.0))
-                    .color(Color32::from_gray(170)),
+                    .color(ink(ui, 170)),
             )
             .truncate(),
         );
@@ -780,8 +825,8 @@ fn trim_title(title: &str) -> String {
 /// Shuffle, previous, play or pause, next and repeat, in a row under the
 /// song, as wide as the cover.
 fn cover_controls(app: &mut App, ui: &mut egui::Ui, now: &crate::app::NowPlaying, width: f32) {
-    let palette = theme::Palette::dark();
-    let quiet = Color32::from_gray(200);
+    let palette = fs_palette(ui);
+    let quiet = ink(ui, 200);
     let (row, _) = ui.allocate_exact_size(vec2(width, 34.0), Sense::hover());
     let locale = app.locale;
     let buttons: [(Icon, f32, Color32, String, Action); 5] = [
@@ -795,7 +840,7 @@ fn cover_controls(app: &mut App, ui: &mut egui::Ui, now: &crate::app::NowPlaying
         (
             Icon::SkipBackFilled,
             18.0,
-            Color32::WHITE,
+            ink(ui, 255),
             gettext(locale, "Previous").to_string(),
             Action::Previous,
         ),
@@ -806,7 +851,7 @@ fn cover_controls(app: &mut App, ui: &mut egui::Ui, now: &crate::app::NowPlaying
                 Icon::PlayFilled
             },
             24.0,
-            Color32::WHITE,
+            ink(ui, 255),
             if now.playing {
                 gettext(locale, "Pause").to_string()
             } else {
@@ -817,7 +862,7 @@ fn cover_controls(app: &mut App, ui: &mut egui::Ui, now: &crate::app::NowPlaying
         (
             Icon::SkipForwardFilled,
             18.0,
-            Color32::WHITE,
+            ink(ui, 255),
             gettext(locale, "Next").to_string(),
             Action::Next,
         ),
@@ -850,7 +895,7 @@ fn cover_controls(app: &mut App, ui: &mut egui::Ui, now: &crate::app::NowPlaying
             icon,
             size,
             color,
-            Color32::WHITE,
+            ink(ui, 255),
             false,
             &tip,
         )
@@ -870,11 +915,11 @@ fn cover_progress(
     width: f32,
     remaining: bool,
 ) {
-    let palette = theme::Palette::dark();
+    let palette = fs_palette(ui);
     let (row, _) = ui.allocate_exact_size(vec2(width, 20.0), Sense::hover());
     let label_width = 40.0;
     let font = theme::regular(11.5);
-    let color = Color32::from_gray(200);
+    let color = ink(ui, 200);
     let position = app
         .seek_preview
         .map(|fraction| (fraction * now.duration_ms as f32) as u32)
@@ -940,7 +985,7 @@ fn overlays(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
             egui::Align2::CENTER_TOP,
             now.strftime("%-I:%M %p").to_string(),
             theme::semibold(16.0),
-            Color32::from_gray(235),
+            ink(ui, 235),
         );
         // Wake for the next minute, not every frame.
         let seconds = u64::try_from(now.second()).unwrap_or(0).min(59);
@@ -977,7 +1022,7 @@ fn overlays(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
     let art_rect = Rect::from_min_size(pos2(right - art_side, y), vec2(art_side, art_side));
     widgets::paint_cover(
         ui,
-        &theme::Palette::dark(),
+        &fs_palette(ui),
         art.as_deref(),
         art_rect,
         6.0,
@@ -990,14 +1035,14 @@ fn overlays(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
         egui::Align2::RIGHT_CENTER,
         gettext(app.locale, "UP NEXT"),
         theme::semibold(11.0),
-        Color32::from_gray(220),
+        ink(ui, 220),
     );
     let max_width = (rect.width() * 0.4).max(120.0);
     let galley = ui
         .painter()
-        .layout(line, theme::semibold(13.0), Color32::WHITE, max_width);
+        .layout(line, theme::semibold(13.0), ink(ui, 255), max_width);
     let pos = pos2(text_right - galley.size().x, art_rect.top() + 26.0);
-    ui.painter().galley(pos, galley, Color32::WHITE);
+    ui.painter().galley(pos, galley, ink(ui, 255));
 }
 
 fn fullscreen_content_width(viewport_width: f32) -> f32 {
@@ -1120,21 +1165,22 @@ fn cover_opens_immersive(app: &mut App, ui: &egui::Ui, cover: Rect, art: bool) {
 }
 
 fn background(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
-    theme::apply_local(ui, &theme::Palette::dark());
-    #[cfg(feature = "milkdrop")]
-    if milkdrop_backdrop(app, ui, rect) {
-        return;
-    }
     let options = app.fullscreen_options();
-    let art = app
+    let album_art = app
         .now_playing()
         .and_then(|now| preferred_backdrop_art(now.art_small, now.art_url));
-    let painter = ui.painter().with_clip_rect(rect);
     let brightness = options.background_brightness.clamp(0.2, 2.0);
+    // How light the background is, 0..=1, for automatic inverted colours.
+    let shade_of = |color: Color32| {
+        (0.2126 * f32::from(color.r())
+            + 0.7152 * f32::from(color.g())
+            + 0.0722 * f32::from(color.b()))
+            / 255.0
+    };
     let solid = match options.background {
-        FullscreenBackground::AlbumArt => None,
+        FullscreenBackground::AlbumArt | FullscreenBackground::ArtistArt => None,
         FullscreenBackground::DynamicColor => Some(
-            app.tint_for(art.as_deref())
+            app.tint_for(album_art.as_deref())
                 .unwrap_or(Color32::from_gray(0x50)),
         ),
         FullscreenBackground::StaticColor => {
@@ -1142,6 +1188,29 @@ fn background(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
             Some(Color32::from_rgb(r, g, b))
         }
     };
+    let base_light = BACKDROP_LIGHT[0] * brightness;
+    let lightness = match solid {
+        Some(color) => shade_of(color) * base_light,
+        None => {
+            app.tint_for(album_art.as_deref()).map_or(0.3, shade_of)
+                * base_light
+                * f32::from(BACKDROP_ART)
+                / 255.0
+        }
+    };
+    let inverted = match options.invert_colors {
+        FullscreenInvert::Never => false,
+        FullscreenInvert::Always => true,
+        FullscreenInvert::Auto => lightness > 0.55,
+    };
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(egui::Id::unique(INVERTED_ID), inverted));
+    theme::apply_local(ui, &fs_palette(ui));
+    #[cfg(feature = "milkdrop")]
+    if milkdrop_backdrop(app, ui, rect) {
+        return;
+    }
+    let painter = ui.painter().with_clip_rect(rect);
     if let Some(color) = solid {
         // One fill, darkened downwards as the art is, so the words read.
         let shade = |light: f32| {
@@ -1153,24 +1222,144 @@ fn background(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
         painter.add(widgets::vertical_gradient(rect, top, bottom));
         return;
     }
+    let art = if options.background == FullscreenBackground::ArtistArt {
+        app.now_playing_artist_art().or(album_art)
+    } else {
+        album_art
+    };
+    let ctx = ui.ctx().clone();
     let image = app
         .lyrics_backdrop
-        .texture(ui.ctx(), app.backend.art(), art.as_deref())
+        .texture_blurred(
+            &ctx,
+            app.backend.art(),
+            art.as_deref(),
+            options.background_blur,
+        )
         .map(|texture| (texture.id(), texture.resolution_vec2()));
     // Art that fills its picture is one layer the size of the window, already
     // as dark as it ends up. The art, a veil and a gradient were three, and
     // every frame draws them all again, whatever small thing moved.
     let (tint, veil) = backdrop_layers(image.map(|_| app.lyrics_backdrop.is_opaque()));
+    let time = ctx.input(|input| input.time);
+    let drift = options
+        .animated_background
+        .then(|| time as f32 * options.animation_speed.clamp(0.05, 1.0));
+    if drift.is_some() {
+        // A slow drift needs no more than 30 frames a second.
+        ctx.request_repaint_after(std::time::Duration::from_millis(33));
+    }
+    let shade = |gray: u8, alpha: f32| {
+        let gray = (f32::from(gray) * brightness * alpha).min(255.0) as u8;
+        Color32::from_rgba_premultiplied(gray, gray, gray, (alpha * 255.0) as u8)
+    };
     if let (Some((texture, size)), Some(tint)) = (image, tint) {
-        let uv = cover_uv(rect.size(), size);
-        let tint =
-            tint.map(|gray| Color32::from_gray((f32::from(gray) * brightness).min(255.0) as u8));
-        painter.add(shaded_image(texture, rect, uv, tint));
+        let corners = backdrop_corners(cover_uv(rect.size(), size), drift);
+        // A new song's background fades in over the last one's.
+        let fade = options.background_fade.max(0.0);
+        let mut alpha = 1.0;
+        if fade > 0.0
+            && let Some((previous, elapsed)) = app.lyrics_backdrop.fading_from()
+            && elapsed.as_secs_f32() < fade
+        {
+            alpha = elapsed.as_secs_f32() / fade;
+            let old = backdrop_corners(cover_uv(rect.size(), previous.resolution_vec2()), drift);
+            painter.add(shaded_image_at(
+                previous.id(),
+                rect,
+                old,
+                tint.map(|gray| shade(gray, 1.0)),
+            ));
+            ctx.request_repaint();
+        }
+        painter.add(shaded_image_at(
+            texture,
+            rect,
+            corners,
+            tint.map(|gray| shade(gray, alpha)),
+        ));
     }
     if let Some(veil) = veil {
         let [top, bottom] = veil.map(Color32::from_black_alpha);
         painter.add(widgets::vertical_gradient(rect, top, bottom));
     }
+}
+
+/// Where full screen keeps whether its colours are inverted this frame.
+const INVERTED_ID: &str = "fullscreen-inverted";
+
+fn inverted(ui: &egui::Ui) -> bool {
+    ui.ctx()
+        .data(|data| data.get_temp::<bool>(egui::Id::unique(INVERTED_ID)))
+        .unwrap_or(false)
+}
+
+/// Full screen's palette: dark, or light while its colours are inverted.
+fn fs_palette(ui: &egui::Ui) -> theme::Palette {
+    if inverted(ui) {
+        theme::Palette::light()
+    } else {
+        theme::Palette::dark()
+    }
+}
+
+/// A grey of full screen's text, `gray` on the dark background and its
+/// opposite while the colours are inverted.
+fn ink(ui: &egui::Ui, gray: u8) -> Color32 {
+    if inverted(ui) {
+        Color32::from_gray(255 - gray)
+    } else {
+        Color32::from_gray(gray)
+    }
+}
+
+/// The picture's corners in the texture, `uv` turned and zoomed a little as
+/// `drift` moves on, so the background wanders slowly; still without it.
+fn backdrop_corners(uv: Rect, drift: Option<f32>) -> [egui::Pos2; 4] {
+    let corners = [
+        uv.left_top(),
+        uv.right_top(),
+        uv.right_bottom(),
+        uv.left_bottom(),
+    ];
+    let Some(t) = drift else {
+        return corners;
+    };
+    let center = uv.center();
+    let angle = (t * 0.35).sin() * 0.25;
+    // Zoomed in far enough that a turned picture still fills the window.
+    let zoom = 0.68 + 0.04 * (t * 0.5).sin();
+    let (sin, cos) = angle.sin_cos();
+    corners.map(|corner| {
+        let offset = (corner - center) * zoom;
+        center
+            + vec2(
+                offset.x * cos - offset.y * sin,
+                offset.x * sin + offset.y * cos,
+            )
+    })
+}
+
+/// `texture` over `rect` from the texture's `corners`, clockwise from the
+/// top left, tinted from `top` down to `bottom`.
+fn shaded_image_at(
+    texture: egui::TextureId,
+    rect: Rect,
+    corners: [egui::Pos2; 4],
+    [top, bottom]: [Color32; 2],
+) -> egui::Shape {
+    let mut mesh = egui::Mesh::with_texture(texture);
+    for (pos, uv, color) in [
+        (rect.left_top(), corners[0], top),
+        (rect.right_top(), corners[1], top),
+        (rect.right_bottom(), corners[2], bottom),
+        (rect.left_bottom(), corners[3], bottom),
+    ] {
+        mesh.vertices.push(egui::epaint::Vertex { pos, uv, color });
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    egui::Shape::mesh(mesh)
 }
 
 /// How much of its light the backdrop keeps at the top of the view and at
@@ -1234,7 +1423,7 @@ fn cover_uv(view: egui::Vec2, image: egui::Vec2) -> Rect {
 }
 
 fn fullscreen_header(app: &mut App, ui: &mut egui::Ui) {
-    let palette = theme::Palette::dark();
+    let palette = fs_palette(ui);
     ui.horizontal(|ui| {
         theme::text(
             ui,
@@ -1298,7 +1487,7 @@ fn track_heading(app: &mut App, ui: &mut egui::Ui) {
             let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
             widgets::playing_cover(
                 ui,
-                &theme::Palette::dark(),
+                &fs_palette(ui),
                 app.backend.art(),
                 "lyrics-heading",
                 app.small_art(&now, size),
@@ -1312,7 +1501,7 @@ fn track_heading(app: &mut App, ui: &mut egui::Ui) {
                     egui::Label::new(
                         egui::RichText::new(&now.title)
                             .font(theme::semibold(22.0))
-                            .color(Color32::WHITE),
+                            .color(ink(ui, 255)),
                     )
                     .truncate(),
                 );
@@ -1320,7 +1509,7 @@ fn track_heading(app: &mut App, ui: &mut egui::Ui) {
                     egui::Label::new(
                         egui::RichText::new(&now.subtitle)
                             .font(theme::regular(13.0))
-                            .color(Color32::from_gray(235)),
+                            .color(ink(ui, 235)),
                     )
                     .truncate(),
                 );
@@ -1330,7 +1519,7 @@ fn track_heading(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
-    let palette = theme::Palette::dark();
+    let palette = fs_palette(ui);
     let Some(now) = app.now_playing() else {
         widgets::empty_state(
             ui,

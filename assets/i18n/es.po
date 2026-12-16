@@ -4600,3 +4600,59 @@ msgstr "Regresa todas las opciones de Pantalla completa a sus valores por defect
 #: src/ui/settings/extensions.rs
 msgid "UP NEXT"
 msgstr "SIGUIENTE"
+
+#: src/ui/settings/extensions.rs
+msgid "Artist picture"
+msgstr "Foto del artista"
+
+#: src/ui/settings/extensions.rs
+msgid "Background blur"
+msgstr "Desenfoque del fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "How much the picture behind is blurred. 0 keeps it sharp."
+msgstr "Cuánto se desenfoca la imagen de fondo. 0 la deja nítida."
+
+#: src/ui/settings/extensions.rs
+msgid "Animated background"
+msgstr "Fondo animado"
+
+#: src/ui/settings/extensions.rs
+msgid "The picture behind drifts and turns slowly. Redraws the window up to 30 times a second."
+msgstr "La imagen de fondo se mueve y gira lentamente. Redibuja la ventana hasta 30 veces por segundo."
+
+#: src/ui/settings/extensions.rs
+msgid "Animation speed"
+msgstr "Velocidad de animación"
+
+#: src/ui/settings/extensions.rs
+msgid "How fast the background drifts."
+msgstr "Qué tan rápido se mueve el fondo."
+
+#: src/ui/settings/extensions.rs
+msgid "Background fade"
+msgstr "Transición del fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "Seconds a new song's background takes to fade in. 0 swaps it at once."
+msgstr "Segundos que tarda en aparecer el fondo de una canción nueva. 0 lo cambia al instante."
+
+#: src/ui/settings/extensions.rs
+msgid "Song change animation"
+msgstr "Animación al cambiar de canción"
+
+#: src/ui/settings/extensions.rs
+msgid "A new song's cover and words rise into place as they fade in."
+msgstr "La portada y los textos de la canción nueva suben a su lugar mientras aparecen."
+
+#: src/ui/settings/extensions.rs
+msgid "Invert colors"
+msgstr "Invertir colores"
+
+#: src/ui/settings/extensions.rs
+msgid "Dark words for a light background. Automatic looks at how light the background is."
+msgstr "Texto oscuro para un fondo claro. Automático revisa qué tan claro es el fondo."
+
+#: src/ui/settings/extensions.rs
+msgid "Automatic"
+msgstr "Automático"

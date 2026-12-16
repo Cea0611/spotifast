@@ -4,7 +4,8 @@
 use crate::app::App;
 use crate::i18n::gettext;
 use crate::settings::{
-    FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenSettings, FullscreenUpNext,
+    FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenInvert, FullscreenSettings,
+    FullscreenUpNext,
 };
 use crate::theme::Palette;
 
@@ -297,6 +298,7 @@ fn fullscreen_options(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bo
         &mut options.background,
         &[
             (FullscreenBackground::AlbumArt, t("Album art")),
+            (FullscreenBackground::ArtistArt, t("Artist picture")),
             (FullscreenBackground::DynamicColor, t("Dynamic colour")),
             (FullscreenBackground::StaticColor, t("Static colour")),
         ],
@@ -314,6 +316,103 @@ fn fullscreen_options(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bo
             },
         );
     }
+    let picture = matches!(
+        options.background,
+        FullscreenBackground::AlbumArt | FullscreenBackground::ArtistArt
+    );
+    if picture {
+        widgets::setting_row(
+            ui,
+            palette,
+            &t("Background blur"),
+            &t("How much the picture behind is blurred. 0 keeps it sharp."),
+            |ui| {
+                let mut blur = options.background_blur.round() as u32;
+                if setting_slider(
+                    ui,
+                    palette,
+                    &mut blur,
+                    0..=40,
+                    |slider| slider,
+                    |value| value,
+                )
+                .changed()
+                {
+                    options.background_blur = blur as f32;
+                    changed = true;
+                }
+            },
+        );
+        changed |= switch_row(
+            ui,
+            palette,
+            &t("Animated background"),
+            &t(
+                "The picture behind drifts and turns slowly. Redraws the window up to 30 times a second.",
+            ),
+            &mut options.animated_background,
+        );
+        if options.animated_background {
+            widgets::setting_row(
+                ui,
+                palette,
+                &t("Animation speed"),
+                &t("How fast the background drifts."),
+                |ui| {
+                    let mut speed = (options.animation_speed * 100.0).round() as u32;
+                    if setting_slider(
+                        ui,
+                        palette,
+                        &mut speed,
+                        5..=100,
+                        |slider| slider,
+                        |value| value.suffix("%"),
+                    )
+                    .changed()
+                    {
+                        options.animation_speed = speed as f32 / 100.0;
+                        changed = true;
+                    }
+                },
+            );
+        }
+        widgets::setting_row(
+            ui,
+            palette,
+            &t("Background fade"),
+            &t("Seconds a new song's background takes to fade in. 0 swaps it at once."),
+            |ui| {
+                changed |= setting_slider(
+                    ui,
+                    palette,
+                    &mut options.background_fade,
+                    0.0..=3.0,
+                    |slider| slider.step_by(0.1),
+                    |value| value.speed(0.05).suffix(" s").fixed_decimals(1),
+                )
+                .changed();
+            },
+        );
+    }
+    changed |= switch_row(
+        ui,
+        palette,
+        &t("Song change animation"),
+        &t("A new song's cover and words rise into place as they fade in."),
+        &mut options.song_change_animation,
+    );
+    changed |= choice_row(
+        ui,
+        palette,
+        &t("Invert colors"),
+        &t("Dark words for a light background. Automatic looks at how light the background is."),
+        &mut options.invert_colors,
+        &[
+            (FullscreenInvert::Never, t("Never")),
+            (FullscreenInvert::Always, t("Always")),
+            (FullscreenInvert::Auto, t("Automatic")),
+        ],
+    );
     widgets::setting_row(
         ui,
         palette,
