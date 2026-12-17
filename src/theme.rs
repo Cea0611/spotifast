@@ -127,6 +127,107 @@ impl Palette {
     }
 }
 
+impl Palette {
+    /// This palette as JulienMaille's Default Dynamic theme for Spicetify
+    /// colours it: the cover's colour `art` as the accent, set light enough
+    /// to read on a dark palette and dark enough on a light one, with the
+    /// surfaces leaning a little towards it. A grey cover keeps the accent.
+    /// `see_through`, 0..=1, lets that much of a picture behind the window
+    /// show through the window and the panels.
+    pub fn dynamic(&self, art: Option<[u8; 3]>, see_through: f32) -> Self {
+        let mut palette = *self;
+        if let Some(art) = art.filter(|&rgb| crate::images::has_hue(rgb)) {
+            let (hue, saturation, lightness) = rgb_to_hsl(art);
+            let (lightness, hover) = if self.dark {
+                let lightness = lightness.clamp(0.5, 0.62);
+                (lightness, lightness + 0.08)
+            } else {
+                let lightness = lightness.clamp(0.3, 0.42);
+                (lightness, lightness - 0.06)
+            };
+            // Vibrant's colours are rich; a washed-out cover still reads as
+            // a colour, not a grey, once it is the accent.
+            let saturation = saturation.max(0.45);
+            palette.accent = hsl_to_color(hue, saturation, lightness);
+            palette.accent_hover = hsl_to_color(hue, saturation, hover);
+            palette.on_accent = if relative_luminance(palette.accent) > 0.55 {
+                Color32::from_rgb(0x0a, 0x0c, 0x0e)
+            } else {
+                Color32::WHITE
+            };
+            let lean = |base: Color32, amount: f32| mix(base, palette.accent, amount);
+            palette.surface = lean(self.surface, 0.05);
+            palette.surface_hover = lean(self.surface_hover, 0.09);
+            palette.surface_active = lean(self.surface_active, 0.13);
+        }
+        let see_through = see_through.clamp(0.0, 1.0);
+        if see_through > 0.0 {
+            let alpha = ((1.0 - see_through) * 255.0).round() as u8;
+            let thin = |color: Color32| {
+                let [r, g, b, _] = color.to_srgba_unmultiplied();
+                Color32::from_rgba_unmultiplied(r, g, b, alpha)
+            };
+            palette.window = thin(self.window);
+            palette.panel = thin(self.panel);
+        }
+        palette
+    }
+}
+
+/// `base` moved `amount` of the way to `towards`, opaque.
+fn mix(base: Color32, towards: Color32, amount: f32) -> Color32 {
+    let [r, g, b, _] = base.to_srgba_unmultiplied();
+    let [tr, tg, tb, _] = towards.to_srgba_unmultiplied();
+    let channel =
+        |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * amount).round() as u8;
+    Color32::from_rgb(channel(r, tr), channel(g, tg), channel(b, tb))
+}
+
+/// How light `color` looks, 0..=1.
+fn relative_luminance(color: Color32) -> f32 {
+    (0.2126 * f32::from(color.r()) + 0.7152 * f32::from(color.g()) + 0.0722 * f32::from(color.b()))
+        / 255.0
+}
+
+/// `rgb` as hue (a fraction of a turn), saturation and lightness.
+fn rgb_to_hsl(rgb: [u8; 3]) -> (f32, f32, f32) {
+    let [r, g, b] = rgb.map(|c| f32::from(c) / 255.0);
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let lightness = (max + min) / 2.0;
+    let delta = max - min;
+    if delta < f32::EPSILON {
+        return (0.0, 0.0, lightness);
+    }
+    let saturation = delta / (1.0 - (2.0 * lightness - 1.0).abs());
+    let hue = if max == r {
+        ((g - b) / delta).rem_euclid(6.0)
+    } else if max == g {
+        (b - r) / delta + 2.0
+    } else {
+        (r - g) / delta + 4.0
+    };
+    (hue / 6.0, saturation.min(1.0), lightness)
+}
+
+fn hsl_to_color(hue: f32, saturation: f32, lightness: f32) -> Color32 {
+    let lightness = lightness.clamp(0.0, 1.0);
+    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation.clamp(0.0, 1.0);
+    let sector = hue.rem_euclid(1.0) * 6.0;
+    let x = chroma * (1.0 - (sector.rem_euclid(2.0) - 1.0).abs());
+    let (r, g, b) = match sector as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let m = lightness - chroma / 2.0;
+    let channel = |c: f32| ((c + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgb(channel(r), channel(g), channel(b))
+}
+
 impl fastframe_theme::Palette for Palette {
     fn base(base: fastframe_theme::Base) -> Self {
         match base {
@@ -1343,6 +1444,54 @@ pub(crate) mod tests {
                         "at {pixels_per_point}x, pointer at {pointer:?}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_dynamic_accent_is_the_covers_hue_made_readable() {
+        let blue = [20, 60, 120];
+        let dark = Palette::dark().dynamic(Some(blue), 0.0);
+        let (hue, _, lightness) =
+            rgb_to_hsl(dark.accent.to_srgba_unmultiplied()[..3].try_into().unwrap());
+        assert!((hue - rgb_to_hsl(blue).0).abs() < 0.02, "the cover's hue");
+        assert!(lightness >= 0.49, "light enough for a dark window");
+        assert_eq!(dark.on_accent, Color32::WHITE, "white on a mid blue");
+        let yellow = Palette::dark().dynamic(Some([200, 180, 40]), 0.0);
+        assert_eq!(
+            yellow.on_accent,
+            Color32::from_rgb(0x0a, 0x0c, 0x0e),
+            "dark on yellow"
+        );
+
+        let light = Palette::light().dynamic(Some([120, 200, 255]), 0.0);
+        let (_, _, lightness) = rgb_to_hsl(
+            light.accent.to_srgba_unmultiplied()[..3]
+                .try_into()
+                .unwrap(),
+        );
+        assert!(lightness <= 0.43, "dark enough for a light window");
+        assert_eq!(light.on_accent, Color32::WHITE);
+    }
+
+    #[test]
+    fn a_grey_cover_keeps_the_accent_and_nothing_shows_through_unasked() {
+        let dark = Palette::dark();
+        assert_eq!(dark.dynamic(Some([90, 90, 90]), 0.0), dark);
+        assert_eq!(dark.dynamic(None, 0.0), dark);
+        let through = dark.dynamic(None, 0.5);
+        assert_eq!(through.window.a(), 128);
+        assert_eq!(through.panel.a(), 128);
+        assert_eq!(through.surface, dark.surface);
+    }
+
+    #[test]
+    fn hsl_round_trips() {
+        for rgb in [[255, 0, 0], [30, 215, 96], [20, 60, 120], [200, 180, 40]] {
+            let (h, s, l) = rgb_to_hsl(rgb);
+            let back = hsl_to_color(h, s, l);
+            for (a, b) in back.to_srgba_unmultiplied()[..3].iter().zip(rgb) {
+                assert!(a.abs_diff(b) <= 1, "{rgb:?} came back as {back:?}");
             }
         }
     }

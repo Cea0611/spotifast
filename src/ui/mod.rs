@@ -92,6 +92,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         );
     }
+    dynamic_backdrop(app, ui);
     // The Full Screen extension can hide the player bar, for a TV-like view.
     if app.lyrics_fullscreen.is_none() || !app.fullscreen_options().hide_player_bar {
         player_bar::show(app, ui);
@@ -122,6 +123,83 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     caption_buttons(ui, &app.palette, app.locale);
     fastframe_titlebar::resize(ui);
 }
+
+/// The Dynamic theme's background: the playing cover, blurred, under every
+/// panel, which the theme has made see-through. Drawn first, so the panels
+/// that follow sit on top of it in the same layer.
+fn dynamic_backdrop(app: &mut App, ui: &egui::Ui) {
+    if !app.dynamic_backdrop_on() {
+        return;
+    }
+    let options = app.settings.dynamic_theme.clone();
+    let ctx = ui.ctx().clone();
+    let rect = ctx.content_rect();
+    let art = app
+        .now_playing()
+        .and_then(|now| now.art_small.or(now.art_url));
+    let image = app
+        .dynamic_backdrop
+        .texture_blurred(
+            &ctx,
+            app.backend.art(),
+            art.as_deref(),
+            options.background_blur.clamp(0.0, 40.0),
+        )
+        .map(|texture| (texture.id(), texture.resolution_vec2()));
+    let Some((texture, size)) = image else {
+        return;
+    };
+    let dark = app.palette.dark;
+    let reduced = app.motion.reduced();
+    let drift = (options.animated && !reduced).then(|| {
+        // A slow drift needs no more than 30 frames a second.
+        ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        ctx.input(|input| input.time) as f32 * DYNAMIC_DRIFT_SPEED
+    });
+    // Dimmed on a dark palette and washed pale on a light one, before the
+    // see-through panels go over it, so text reads over any cover.
+    let shade = |alpha: f32| {
+        let gray = if dark { 150.0 } else { 255.0 } * alpha;
+        let gray = gray.round() as u8;
+        Color32::from_rgba_premultiplied(gray, gray, gray, (alpha * 255.0).round() as u8)
+    };
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, 0.0, app.palette.window.to_opaque());
+    let mut alpha = 1.0;
+    if !reduced
+        && let Some((previous, elapsed)) = app.dynamic_backdrop.fading_from()
+        && elapsed.as_secs_f32() < DYNAMIC_BACKDROP_FADE
+    {
+        alpha = elapsed.as_secs_f32() / DYNAMIC_BACKDROP_FADE;
+        let corners = lyrics::backdrop_corners(
+            lyrics::cover_uv(rect.size(), previous.resolution_vec2()),
+            drift,
+        );
+        painter.add(lyrics::shaded_image_at(
+            previous.id(),
+            rect,
+            corners,
+            [shade(1.0); 2],
+        ));
+        ctx.request_repaint();
+    }
+    let corners = lyrics::backdrop_corners(lyrics::cover_uv(rect.size(), size), drift);
+    painter.add(lyrics::shaded_image_at(
+        texture,
+        rect,
+        corners,
+        [shade(alpha); 2],
+    ));
+    if !dark {
+        painter.rect_filled(rect, 0.0, Color32::from_white_alpha(90));
+    }
+}
+
+/// How fast the Dynamic theme's background drifts while animated: slow, as
+/// the theme's own warp.
+const DYNAMIC_DRIFT_SPEED: f32 = 0.2;
+/// Seconds a new song's cover takes to fade in behind the window.
+const DYNAMIC_BACKDROP_FADE: f32 = 1.5;
 
 /// The main window's narrowest width with these panels open: their least
 /// widths and the page's.
@@ -269,6 +347,10 @@ where
 }
 
 fn page_tint(app: &mut App) -> Option<Color32> {
+    // The Dynamic theme's cover behind the window takes the header's place.
+    if app.dynamic_backdrop_on() {
+        return None;
+    }
     let page = app.page().clone();
     let image = match &page {
         Page::Playlist(id) => app

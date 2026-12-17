@@ -331,6 +331,9 @@ pub struct ExtensionSettings {
     pub volume_percent: bool,
     pub volume_profiles: bool,
     pub fullscreen: bool,
+    /// JulienMaille's Default Dynamic theme: the playing cover's colour
+    /// as the accent, and the cover blurred behind the whole window.
+    pub dynamic_theme: bool,
 }
 
 impl Default for ExtensionSettings {
@@ -339,6 +342,37 @@ impl Default for ExtensionSettings {
             volume_percent: true,
             volume_profiles: true,
             fullscreen: true,
+            dynamic_theme: false,
+        }
+    }
+}
+
+/// The Dynamic theme's options, after JulienMaille's Default Dynamic theme
+/// for Spicetify.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DynamicThemeSettings {
+    /// The playing cover's colour as the accent: buttons, sliders, the
+    /// progress bar and selections.
+    pub accent: bool,
+    /// The playing cover, blurred, behind the whole window.
+    pub background: bool,
+    /// How much of the cover shows through the panels, 0.1..=1.
+    pub background_strength: f32,
+    /// How much the cover is blurred, 0..=40.
+    pub background_blur: f32,
+    /// The cover drifts and turns slowly behind the window.
+    pub animated: bool,
+}
+
+impl Default for DynamicThemeSettings {
+    fn default() -> Self {
+        Self {
+            accent: true,
+            background: true,
+            background_strength: 0.5,
+            background_blur: 40.0,
+            animated: false,
         }
     }
 }
@@ -510,6 +544,8 @@ pub struct Settings {
     pub fullscreen: FullscreenSettings,
     /// Which of the extensions ported from Spicetify are on.
     pub extensions: ExtensionSettings,
+    /// How the Dynamic theme, ported from Spicetify, colours the window.
+    pub dynamic_theme: DynamicThemeSettings,
     /// Whether the library sidebar is visible.
     pub sidebar_visible: bool,
     /// The playing album's art docked large at the sidebar's bottom.
@@ -714,6 +750,7 @@ impl Default for Settings {
             volume_profiles: [30, 50, 80],
             fullscreen: FullscreenSettings::default(),
             extensions: ExtensionSettings::default(),
+            dynamic_theme: DynamicThemeSettings::default(),
             sidebar_visible: true,
             art_expanded: false,
             sidebar_compact: false,

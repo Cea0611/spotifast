@@ -4656,3 +4656,49 @@ msgstr "Texto oscuro para un fondo claro. Automático revisa qué tan claro es e
 #: src/ui/settings/extensions.rs
 msgid "Automatic"
 msgstr "Automático"
+
+#: src/ui/settings/extensions.rs
+msgid "Dynamic theme"
+msgstr "Tema dinámico"
+
+#: src/ui/settings/extensions.rs
+msgid ""
+"The playing cover's colour as the accent, and the cover blurred behind the "
+"window. Light or dark follows Appearance. From JulienMaille's Default "
+"Dynamic theme for Spicetify (MIT)."
+msgstr ""
+"El color de la portada que suena como color de acento, y la portada "
+"desenfocada detrás de la ventana. Claro u oscuro sigue a Apariencia. Del "
+"tema Default Dynamic de JulienMaille para Spicetify (MIT)."
+
+#: src/ui/settings/extensions.rs
+msgid "Cover colour accent"
+msgstr "Acento del color de la portada"
+
+#: src/ui/settings/extensions.rs
+msgid ""
+"Buttons, sliders, the progress bar and selections take the playing cover's "
+"colour."
+msgstr ""
+"Los botones, deslizadores, la barra de progreso y las selecciones toman el "
+"color de la portada que suena."
+
+#: src/ui/settings/extensions.rs
+msgid "Cover background"
+msgstr "Portada de fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "The playing cover, blurred, behind the whole window."
+msgstr "La portada que suena, desenfocada, detrás de toda la ventana."
+
+#: src/ui/settings/extensions.rs
+msgid "Background strength"
+msgstr "Intensidad del fondo"
+
+#: src/ui/settings/extensions.rs
+msgid "How much of the cover shows through the panels."
+msgstr "Cuánto se ve la portada a través de los paneles."
+
+#: src/ui/settings/extensions.rs
+msgid "Put every Dynamic theme option back to its default."
+msgstr "Devuelve todas las opciones del tema dinámico a sus valores por defecto."

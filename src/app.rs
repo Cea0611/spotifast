@@ -35,6 +35,13 @@ const REMOTE_POLL_IDLE: Duration = Duration::from_secs(20);
 /// The shortest regular gap between playback polls, which spend the Web API
 /// quota.
 const REMOTE_POLL_MIN: Duration = Duration::from_secs(15);
+/// How long the Dynamic theme's accent takes to reach a new cover's colour.
+const DYNAMIC_FADE_SECONDS: f32 = 0.8;
+
+/// How much of the cover shows through the window at full strength: the
+/// rest is the palette's own colour, so text still reads over any cover.
+const DYNAMIC_SEE_THROUGH: f32 = 0.7;
+
 /// How long after a command to another device, or a switch to one, polls are
 /// not held to `REMOTE_POLL_MIN`, so the result is confirmed before the
 /// optimistic holds run out.
@@ -531,6 +538,14 @@ pub struct App {
     /// OS reports network path is available.
     pub network_reachable: bool,
     pub palette: Palette,
+    /// The palette before the Dynamic theme recolours it: Spotifast's own
+    /// Light or Dark, or the chosen palette file's.
+    base_palette: Palette,
+    /// The last cover colour the Dynamic theme knew, kept while the next
+    /// song's cover is read so the accent does not flash back meanwhile.
+    dynamic_art: Option<[u8; 3]>,
+    /// The playing cover, blurred, behind the window for the Dynamic theme.
+    pub dynamic_backdrop: crate::images::LyricsBackdrop,
     /// The language the interface is drawn in: [`Settings::language`]
     /// resolved against the operating system's preferred languages.
     pub locale: crate::i18n::Locale,
@@ -1377,6 +1392,9 @@ impl App {
             offline: false,
             network_reachable: true,
             palette,
+            base_palette: palette,
+            dynamic_art: None,
+            dynamic_backdrop: Default::default(),
             locale,
             window_level_supported: true,
             taskbar_hiding_supported: cfg!(windows),
@@ -2816,9 +2834,70 @@ impl App {
         }
     }
 
+    /// Whether the Dynamic theme's blurred cover is behind the window:
+    /// only over the library itself, not the sign-in screen, Soloist's
+    /// setup, full screen or MilkDrop, which have their own backgrounds.
+    pub fn dynamic_backdrop_on(&self) -> bool {
+        self.settings.extensions.dynamic_theme
+            && self.settings.dynamic_theme.background
+            && !self.settings.winamp_window
+            && self.is_connected()
+            && self.user.is_some()
+            && self.lyrics_fullscreen.is_none()
+            && !self.immersive()
+            && self.soloist_view() == SoloistView::App
+    }
+
+    /// `base` as the Dynamic theme shows it, the accent eased to the
+    /// playing cover's colour; `base` itself while the theme is off.
+    fn dynamic_palette(&mut self, ctx: &egui::Context, base: Palette) -> Palette {
+        if !self.settings.extensions.dynamic_theme || self.settings.winamp_window {
+            return base;
+        }
+        let options = self.settings.dynamic_theme.clone();
+        let art = if options.accent {
+            if let Some(url) = self
+                .now_playing()
+                .and_then(|now| now.art_small.or(now.art_url))
+            {
+                match self
+                    .art_palettes
+                    .get(&url)
+                    .and_then(|palette| palette.first())
+                {
+                    Some(&colour) => self.dynamic_art = Some(colour),
+                    None => {
+                        self.tint_for(Some(&url));
+                    }
+                }
+            }
+            self.dynamic_art.map(|[r, g, b]| {
+                let channel = |axis: &'static str, value: u8| {
+                    ctx.animate_value_with_time(
+                        egui::Id::unique(("dynamic-theme-art", axis)),
+                        f32::from(value),
+                        crate::motion::seconds(ctx, DYNAMIC_FADE_SECONDS),
+                    )
+                    .round() as u8
+                };
+                [channel("r", r), channel("g", g), channel("b", b)]
+            })
+        } else {
+            None
+        };
+        let see_through = if self.dynamic_backdrop_on() {
+            options.background_strength.clamp(0.1, 1.0) * DYNAMIC_SEE_THROUGH
+        } else {
+            0.0
+        };
+        base.dynamic(art, see_through)
+    }
+
     /// The colour to tint the interface with, from the playing art.
     pub fn now_playing_tint(&self) -> Option<Color32> {
-        if !self.settings.accent_from_art {
+        // The Dynamic theme's cover behind the window is the tint; a
+        // coloured bar or header on top of it would hide it.
+        if !self.settings.accent_from_art || self.dynamic_backdrop_on() {
             return None;
         }
         let now = self.now_playing()?;
@@ -6062,7 +6141,8 @@ impl App {
                 Palette::light()
             }
         });
-        if self.applied_dark != Some(dark) || self.palette != palette {
+        let base_changed = self.applied_dark != Some(dark) || self.base_palette != palette;
+        if base_changed {
             // The first colours need no reveal, and the mini player's window
             // is drawn by its skin.
             if self.reveal_theme_changes
@@ -6075,14 +6155,20 @@ impl App {
                     return;
                 }
             }
-            self.palette = palette;
-            theme::apply(ctx, &self.palette);
+            self.base_palette = palette;
             crate::motion::apply(ctx, self.motion.reduced());
             self.applied_dark = Some(dark);
             self.accents.clear();
             self.accent_pending.clear();
             self.accent_missing.clear();
             self.accent_failed.clear();
+        }
+        // The Dynamic theme follows each song without the reveal a new
+        // palette gets: its accent eases to the new cover's colour instead.
+        let shown = self.dynamic_palette(ctx, palette);
+        if base_changed || self.palette != shown {
+            self.palette = shown;
+            theme::apply(ctx, &self.palette);
         }
     }
 

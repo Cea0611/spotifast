@@ -4,8 +4,8 @@
 use crate::app::App;
 use crate::i18n::gettext;
 use crate::settings::{
-    FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenInvert, FullscreenSettings,
-    FullscreenUpNext,
+    DynamicThemeSettings, FullscreenAlbum, FullscreenAlign, FullscreenBackground, FullscreenInvert,
+    FullscreenSettings, FullscreenUpNext,
 };
 use crate::theme::Palette;
 
@@ -24,6 +24,7 @@ pub(super) fn show(
     let percent = gettext(locale, "Volume percentage");
     let profiles = gettext(locale, "Volume profiles");
     let fullscreen = gettext(locale, "Full Screen");
+    let dynamic = gettext(locale, "Dynamic theme");
     let rows = [
         RowText::new(
             percent.clone(),
@@ -44,6 +45,13 @@ pub(super) fn show(
             gettext(
                 locale,
                 "A richer full screen (F): background, clock, up next, controls and more. From daksh2k's Spicetify extension.",
+            ),
+        ),
+        RowText::new(
+            dynamic.clone(),
+            gettext(
+                locale,
+                "The playing cover's colour as the accent, and the cover blurred behind the window. Light or dark follows Appearance. From JulienMaille's Default Dynamic theme for Spicetify (MIT).",
             ),
         ),
     ];
@@ -103,6 +111,16 @@ pub(super) fn show(
         if extensions.fullscreen {
             options(ui, "ext-fullscreen", &gettext(locale, "Options"), |ui| {
                 changed |= fullscreen_options(app, ui, palette);
+            });
+        }
+        let extensions = &mut app.settings.extensions;
+        widgets::setting_row(ui, palette, &rows[3].title, &rows[3].description, |ui| {
+            changed |=
+                widgets::switch(ui, palette, &dynamic, &mut extensions.dynamic_theme).changed();
+        });
+        if extensions.dynamic_theme {
+            options(ui, "ext-dynamic-theme", &gettext(locale, "Options"), |ui| {
+                changed |= dynamic_options(app, ui, palette);
             });
         }
     });
@@ -443,6 +461,96 @@ fn fullscreen_options(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bo
         |ui| {
             if ui.button(t("Reset")).clicked() {
                 *options = FullscreenSettings::default();
+                changed = true;
+            }
+        },
+    );
+    changed
+}
+
+fn dynamic_options(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
+    let locale = app.locale;
+    let t = |text: &'static str| gettext(locale, text).to_string();
+    let options: &mut DynamicThemeSettings = &mut app.settings.dynamic_theme;
+    let mut changed = false;
+
+    changed |= switch_row(
+        ui,
+        palette,
+        &t("Cover colour accent"),
+        &t("Buttons, sliders, the progress bar and selections take the playing cover's colour."),
+        &mut options.accent,
+    );
+    changed |= switch_row(
+        ui,
+        palette,
+        &t("Cover background"),
+        &t("The playing cover, blurred, behind the whole window."),
+        &mut options.background,
+    );
+    if options.background {
+        widgets::setting_row(
+            ui,
+            palette,
+            &t("Background strength"),
+            &t("How much of the cover shows through the panels."),
+            |ui| {
+                let mut percent = (options.background_strength * 100.0).round() as u32;
+                if setting_slider(
+                    ui,
+                    palette,
+                    &mut percent,
+                    10..=100,
+                    |slider| slider,
+                    |value| value.suffix("%"),
+                )
+                .changed()
+                {
+                    options.background_strength = percent as f32 / 100.0;
+                    changed = true;
+                }
+            },
+        );
+        widgets::setting_row(
+            ui,
+            palette,
+            &t("Background blur"),
+            &t("How much the picture behind is blurred. 0 keeps it sharp."),
+            |ui| {
+                let mut blur = options.background_blur.round() as u32;
+                if setting_slider(
+                    ui,
+                    palette,
+                    &mut blur,
+                    0..=40,
+                    |slider| slider,
+                    |value| value,
+                )
+                .changed()
+                {
+                    options.background_blur = blur as f32;
+                    changed = true;
+                }
+            },
+        );
+        changed |= switch_row(
+            ui,
+            palette,
+            &t("Animated background"),
+            &t(
+                "The picture behind drifts and turns slowly. Redraws the window up to 30 times a second.",
+            ),
+            &mut options.animated,
+        );
+    }
+    widgets::setting_row(
+        ui,
+        palette,
+        &t("Reset"),
+        &t("Put every Dynamic theme option back to its default."),
+        |ui| {
+            if ui.button(t("Reset")).clicked() {
+                *options = DynamicThemeSettings::default();
                 changed = true;
             }
         },

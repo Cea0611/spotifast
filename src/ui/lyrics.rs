@@ -1315,7 +1315,7 @@ fn ink(ui: &egui::Ui, gray: u8) -> Color32 {
 
 /// The picture's corners in the texture, `uv` turned and zoomed a little as
 /// `drift` moves on, so the background wanders slowly; still without it.
-fn backdrop_corners(uv: Rect, drift: Option<f32>) -> [egui::Pos2; 4] {
+pub(super) fn backdrop_corners(uv: Rect, drift: Option<f32>) -> [egui::Pos2; 4] {
     let corners = [
         uv.left_top(),
         uv.right_top(),
@@ -1342,7 +1342,7 @@ fn backdrop_corners(uv: Rect, drift: Option<f32>) -> [egui::Pos2; 4] {
 
 /// `texture` over `rect` from the texture's `corners`, clockwise from the
 /// top left, tinted from `top` down to `bottom`.
-fn shaded_image_at(
+pub(super) fn shaded_image_at(
     texture: egui::TextureId,
     rect: Rect,
     corners: [egui::Pos2; 4],
@@ -1412,7 +1412,7 @@ fn shaded_image(
     egui::Shape::mesh(mesh)
 }
 
-fn cover_uv(view: egui::Vec2, image: egui::Vec2) -> Rect {
+pub(super) fn cover_uv(view: egui::Vec2, image: egui::Vec2) -> Rect {
     let ratio = (view.x / view.y.max(1.0)) / (image.x / image.y.max(1.0));
     let size = if ratio > 1.0 {
         vec2(1.0, 1.0 / ratio)
