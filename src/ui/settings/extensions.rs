@@ -481,6 +481,15 @@ fn dynamic_options(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool 
         &t("Buttons, sliders, the progress bar and selections take the playing cover's colour."),
         &mut options.accent,
     );
+    if options.accent {
+        changed |= switch_row(
+            ui,
+            palette,
+            &t("Coloured text"),
+            &t("Titles, names and the cards take shades of the cover's colour too."),
+            &mut options.colour_text,
+        );
+    }
     changed |= switch_row(
         ui,
         palette,

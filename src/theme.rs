@@ -132,9 +132,13 @@ impl Palette {
     /// colours it: the cover's colour `art` as the accent, set light enough
     /// to read on a dark palette and dark enough on a light one, with the
     /// surfaces leaning a little towards it. A grey cover keeps the accent.
+    /// The cards and other surfaces take a dark (or, on a light palette,
+    /// pale) shade of it, and with `colour_text` the text takes a readable
+    /// shade too, as the theme's `--spice-text` does.
     /// `see_through`, 0..=1, lets that much of a picture behind the window
-    /// show through the window and the panels.
-    pub fn dynamic(&self, art: Option<[u8; 3]>, see_through: f32) -> Self {
+    /// show through the window and the panels, and half as much through
+    /// the cards.
+    pub fn dynamic(&self, art: Option<[u8; 3]>, see_through: f32, colour_text: bool) -> Self {
         let mut palette = *self;
         if let Some(art) = art.filter(|&rgb| crate::images::has_hue(rgb)) {
             let (hue, saturation, lightness) = rgb_to_hsl(art);
@@ -155,10 +159,22 @@ impl Palette {
             } else {
                 Color32::WHITE
             };
-            let lean = |base: Color32, amount: f32| mix(base, palette.accent, amount);
-            palette.surface = lean(self.surface, 0.05);
-            palette.surface_hover = lean(self.surface_hover, 0.09);
-            palette.surface_active = lean(self.surface_active, 0.13);
+            if colour_text {
+                let lightness = if self.dark { 0.68 } else { 0.3 };
+                palette.text = hsl_to_color(hue, saturation, lightness);
+            }
+            // The theme's cards are the cover's colour, deep on a dark
+            // palette and pale on a light one.
+            let card = saturation * 0.6;
+            let [surface, hover, active, outline] = if self.dark {
+                [0.15, 0.2, 0.25, 0.22]
+            } else {
+                [0.91, 0.87, 0.82, 0.84]
+            };
+            palette.surface = hsl_to_color(hue, card, surface);
+            palette.surface_hover = hsl_to_color(hue, card, hover);
+            palette.surface_active = hsl_to_color(hue, card, active);
+            palette.outline = hsl_to_color(hue, card * 0.7, outline);
         }
         let see_through = see_through.clamp(0.0, 1.0);
         if see_through > 0.0 {
@@ -169,6 +185,15 @@ impl Palette {
             };
             palette.window = thin(self.window);
             palette.panel = thin(self.panel);
+            // Cards let half as much through, so their words still read.
+            let card_alpha = ((1.0 - see_through * 0.5) * 255.0).round() as u8;
+            let card = |color: Color32| {
+                let [r, g, b, _] = color.to_srgba_unmultiplied();
+                Color32::from_rgba_unmultiplied(r, g, b, card_alpha)
+            };
+            palette.surface = card(palette.surface);
+            palette.surface_hover = card(palette.surface_hover);
+            palette.surface_active = card(palette.surface_active);
         }
         palette
     }
@@ -1451,20 +1476,20 @@ pub(crate) mod tests {
     #[test]
     fn the_dynamic_accent_is_the_covers_hue_made_readable() {
         let blue = [20, 60, 120];
-        let dark = Palette::dark().dynamic(Some(blue), 0.0);
+        let dark = Palette::dark().dynamic(Some(blue), 0.0, true);
         let (hue, _, lightness) =
             rgb_to_hsl(dark.accent.to_srgba_unmultiplied()[..3].try_into().unwrap());
         assert!((hue - rgb_to_hsl(blue).0).abs() < 0.02, "the cover's hue");
         assert!(lightness >= 0.49, "light enough for a dark window");
         assert_eq!(dark.on_accent, Color32::WHITE, "white on a mid blue");
-        let yellow = Palette::dark().dynamic(Some([200, 180, 40]), 0.0);
+        let yellow = Palette::dark().dynamic(Some([200, 180, 40]), 0.0, true);
         assert_eq!(
             yellow.on_accent,
             Color32::from_rgb(0x0a, 0x0c, 0x0e),
             "dark on yellow"
         );
 
-        let light = Palette::light().dynamic(Some([120, 200, 255]), 0.0);
+        let light = Palette::light().dynamic(Some([120, 200, 255]), 0.0, true);
         let (_, _, lightness) = rgb_to_hsl(
             light.accent.to_srgba_unmultiplied()[..3]
                 .try_into()
@@ -1477,12 +1502,33 @@ pub(crate) mod tests {
     #[test]
     fn a_grey_cover_keeps_the_accent_and_nothing_shows_through_unasked() {
         let dark = Palette::dark();
-        assert_eq!(dark.dynamic(Some([90, 90, 90]), 0.0), dark);
-        assert_eq!(dark.dynamic(None, 0.0), dark);
-        let through = dark.dynamic(None, 0.5);
+        assert_eq!(dark.dynamic(Some([90, 90, 90]), 0.0, true), dark);
+        assert_eq!(dark.dynamic(None, 0.0, true), dark);
+        let through = dark.dynamic(None, 0.5, true);
         assert_eq!(through.window.a(), 128);
         assert_eq!(through.panel.a(), 128);
-        assert_eq!(through.surface, dark.surface);
+        assert_eq!(through.surface.a(), 191, "cards let half as much through");
+        assert_eq!(through.text, dark.text);
+    }
+
+    #[test]
+    fn the_text_and_cards_take_the_covers_colour() {
+        let red = [200, 40, 30];
+        let hue = rgb_to_hsl(red).0;
+        let hue_of =
+            |color: Color32| rgb_to_hsl(color.to_srgba_unmultiplied()[..3].try_into().unwrap()).0;
+        let dark = Palette::dark().dynamic(Some(red), 0.0, true);
+        assert!(
+            (hue_of(dark.text) - hue).abs() < 0.02,
+            "text in the cover's hue"
+        );
+        assert!((hue_of(dark.surface) - hue).abs() < 0.03, "cards too");
+        assert!(
+            relative_luminance(dark.text) > 0.4,
+            "and the text reads on dark"
+        );
+        let plain = Palette::dark().dynamic(Some(red), 0.0, false);
+        assert_eq!(plain.text, Palette::dark().text, "unless asked not to");
     }
 
     #[test]

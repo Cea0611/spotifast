@@ -355,6 +355,8 @@ pub struct DynamicThemeSettings {
     /// The playing cover's colour as the accent: buttons, sliders, the
     /// progress bar and selections.
     pub accent: bool,
+    /// The text, and the cards, in shades of the cover's colour too.
+    pub colour_text: bool,
     /// The playing cover, blurred, behind the whole window.
     pub background: bool,
     /// How much of the cover shows through the panels, 0.1..=1.
@@ -369,8 +371,9 @@ impl Default for DynamicThemeSettings {
     fn default() -> Self {
         Self {
             accent: true,
+            colour_text: true,
             background: true,
-            background_strength: 0.5,
+            background_strength: 0.7,
             background_blur: 40.0,
             animated: false,
         }

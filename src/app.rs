@@ -40,7 +40,7 @@ const DYNAMIC_FADE_SECONDS: f32 = 0.8;
 
 /// How much of the cover shows through the window at full strength: the
 /// rest is the palette's own colour, so text still reads over any cover.
-const DYNAMIC_SEE_THROUGH: f32 = 0.7;
+const DYNAMIC_SEE_THROUGH: f32 = 0.85;
 
 /// How long after a command to another device, or a switch to one, polls are
 /// not held to `REMOTE_POLL_MIN`, so the result is confirmed before the
@@ -2890,7 +2890,7 @@ impl App {
         } else {
             0.0
         };
-        base.dynamic(art, see_through)
+        base.dynamic(art, see_through, options.colour_text)
     }
 
     /// The colour to tint the interface with, from the playing art.

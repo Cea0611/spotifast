@@ -4702,3 +4702,11 @@ msgstr "Cuánto se ve la portada a través de los paneles."
 #: src/ui/settings/extensions.rs
 msgid "Put every Dynamic theme option back to its default."
 msgstr "Devuelve todas las opciones del tema dinámico a sus valores por defecto."
+
+#: src/ui/settings/extensions.rs
+msgid "Coloured text"
+msgstr "Texto de color"
+
+#: src/ui/settings/extensions.rs
+msgid "Titles, names and the cards take shades of the cover's colour too."
+msgstr "Los títulos, los nombres y las tarjetas también toman tonos del color de la portada."

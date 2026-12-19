@@ -159,7 +159,7 @@ fn dynamic_backdrop(app: &mut App, ui: &egui::Ui) {
     // Dimmed on a dark palette and washed pale on a light one, before the
     // see-through panels go over it, so text reads over any cover.
     let shade = |alpha: f32| {
-        let gray = if dark { 150.0 } else { 255.0 } * alpha;
+        let gray = if dark { 175.0 } else { 255.0 } * alpha;
         let gray = gray.round() as u8;
         Color32::from_rgba_premultiplied(gray, gray, gray, (alpha * 255.0).round() as u8)
     };
